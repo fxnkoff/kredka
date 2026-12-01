@@ -29,8 +29,8 @@ export default defineConfig(() => ({
             // 3. tell Vite to ignore watching `src-tauri`
             ignored: ["**/src-tauri/**"],
         },
-        envPrefix: ['VITE_', 'TAURI_ENV_'],
     },
+    envPrefix: ['VITE_', 'TAURI_ENV_'],
 
     // Vitest: component tests run in happy-dom
     test: {
