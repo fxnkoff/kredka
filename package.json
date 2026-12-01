@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "typecheck": "vue-tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
@@ -20,10 +21,13 @@
     "@tauri-apps/cli": "^2",
     "@vitejs/plugin-vue": "^6.0.7",
     "@vue/eslint-config-typescript": "^14.9.0",
+    "@vue/test-utils": "^2.6.0",
     "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.13.0",
+    "happy-dom": "^21.0.4",
     "typescript": "~6.0.3",
     "vite": "^8.0.16",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.3.5"
   }
 }
