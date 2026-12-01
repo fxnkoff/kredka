@@ -4,6 +4,7 @@ set -euo pipefail
 
 pnpm typecheck
 pnpm lint
+pnpm test
 
 cd src-tauri
 cargo fmt --check
