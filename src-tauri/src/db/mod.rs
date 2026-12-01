@@ -1,17 +1,21 @@
+mod migrations;
+
 use rusqlite::Connection;
 use std::path::Path;
 
-/// Opens (or creates) the Kredka SQLite database and applies connection pragmas.
+/// Opens (or creates) the Kredka SQLite database, applies connection pragmas
+/// and brings the schema up to date.
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
-    let conn = Connection::open(path)?;
+    let mut conn = Connection::open(path)?;
     conn.busy_timeout(std::time::Duration::from_millis(5_000))?;
+    conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "synchronous", "NORMAL")?;
+    migrations::migrate(&mut conn)?;
     Ok(conn)
 }
 
 /// Schema version tracked via PRAGMA user_version.
-/// Stays 0 until the first migration lands with milestone M1.
 pub fn schema_version(conn: &Connection) -> rusqlite::Result<u32> {
     conn.query_row("PRAGMA user_version", [], |row| row.get(0))
 }
@@ -25,7 +29,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn opens_with_wal_normal_synchronous_and_busy_timeout() {
+    fn opens_with_wal_normal_synchronous_and_schema_v1() {
         let path = std::env::temp_dir().join(format!("kredka-test-{}.sqlite", std::process::id()));
         let conn = open(&path).unwrap();
 
@@ -44,7 +48,15 @@ mod tests {
             .unwrap();
         assert_eq!(busy, 5_000);
 
-        assert_eq!(schema_version(&conn).unwrap(), 0);
-        let _ = std::fs::remove_file(path);
+        let foreign_keys: i64 = conn
+            .query_row("PRAGMA foreign_keys", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(foreign_keys, 1);
+
+        assert_eq!(schema_version(&conn).unwrap(), 1);
+
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
     }
 }
