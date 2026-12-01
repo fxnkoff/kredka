@@ -5,7 +5,7 @@ export default defineConfigWithVueTs(
     {
         ignores: [
             'dist/**',
-            'dist-srr/**',
+            'dist-ssr/**',
             'src-tauri/target/debug/**',
             'src/vite-env.d.ts'
         ]
