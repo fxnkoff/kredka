@@ -1,0 +1,223 @@
+<script setup lang="ts">
+import {computed, onMounted, ref, shallowRef} from 'vue'
+import {
+  groupCreate,
+  groupDelete,
+  groupList,
+  groupMarkOwn,
+  groupUpdate,
+  type Group,
+  type GroupInput,
+} from '../../api/groups'
+import {describeIpcError} from '../../api/errors'
+import UiButton from '../ui/UiButton.vue'
+import UiEmptyState from '../ui/UiEmptyState.vue'
+import UiSkeleton from '../ui/UiSkeleton.vue'
+import GroupForm from './GroupForm.vue'
+import GroupRow from './GroupRow.vue'
+
+const selectedId = defineModel<number | null>('selectedId', {required: true})
+
+const groups = shallowRef<Group[]>([])
+const loading = ref(true)
+const loadError = ref('')
+const actionError = ref('')
+const formMode = ref<'closed' | 'create' | 'edit'>('closed')
+const editing = ref<Group | null>(null)
+const formError = ref('')
+const busy = ref(false)
+
+const sorted = computed(() => {
+  const list = [...groups.value]
+  list.sort((a, b) => {
+    if (a.is_own !== b.is_own) return a.is_own ? -1 : 1
+    return a.name.localeCompare(b.name, 'en', {sensitivity: 'base'})
+  })
+  return list
+})
+
+const formVisible = computed(() => formMode.value !== 'closed')
+
+async function load(): Promise<void> {
+  loading.value = true
+  loadError.value = ''
+  try {
+    groups.value = await groupList()
+    if (selectedId.value === null) selectDefault()
+  } catch (error) {
+    loadError.value = describeIpcError(error, 'Could not load groups. Try again.')
+  } finally {
+    loading.value = false
+  }
+}
+
+function selectDefault(): void {
+  const own = groups.value.find((group) => group.is_own)
+  selectedId.value = own?.id ?? groups.value[0]?.id ?? null
+}
+
+function openCreate(): void {
+  formMode.value = 'create'
+  editing.value = null
+  formError.value = ''
+  actionError.value = ''
+}
+
+function openEdit(group: Group): void {
+  formMode.value = 'edit'
+  editing.value = group
+  formError.value = ''
+  actionError.value = ''
+}
+
+function closeForm(): void {
+  formMode.value = 'closed'
+  editing.value = null
+  formError.value = ''
+}
+
+async function handleSave(input: GroupInput): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  formError.value = ''
+  try {
+    if (formMode.value === 'create') {
+      const created = await groupCreate(input)
+      await load()
+      selectedId.value = created.id
+    } else if (editing.value) {
+      const id = editing.value.id
+      await groupUpdate(id, input)
+      await load()
+      selectedId.value = id
+    }
+    closeForm()
+  } catch (error) {
+    formError.value = describeIpcError(error, 'Could not save the group. Try again.')
+  } finally {
+    busy.value = false
+  }
+}
+
+async function handleDelete(group: Group): Promise<void> {
+  // TODO: replace with an accessible custom dialog (Inclusive Components, Modal Dialogs)
+  if (!window.confirm(`Delete group "${group.name}"?`)) return
+  try {
+    await groupDelete(group.id)
+    await load()
+    if (selectedId.value === group.id) selectDefault()
+  } catch (error) {
+    actionError.value = describeIpcError(error, 'Could not delete the group. Try again.')
+  }
+}
+
+async function handleMarkOwn(group: Group): Promise<void> {
+  try {
+    await groupMarkOwn(group.id)
+    await load()
+    selectedId.value = group.id
+  } catch (error) {
+    actionError.value = describeIpcError(error, 'Could not change your group. Try again.')
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <section class="panel" aria-label="Groups">
+    <header class="panel__header">
+      <h2 class="panel__title">Groups</h2>
+      <UiButton v-if="!formVisible" @click="openCreate">Add group</UiButton>
+    </header>
+
+    <p v-if="loadError" class="panel__error" role="alert">
+      {{ loadError }}
+      <button type="button" class="panel__retry" @click="load">Try again</button>
+    </p>
+    <p v-else-if="actionError" class="panel__error" role="alert">{{ actionError }}</p>
+
+    <div v-if="loading" class="stack" role="status">
+      <span class="visually-hidden">Loading groups</span>
+      <UiSkeleton height="48px"/>
+      <UiSkeleton height="48px"/>
+      <UiSkeleton height="48px"/>
+    </div>
+
+    <GroupForm
+        v-else-if="formVisible"
+        :group="editing"
+        :error="formError"
+        :busy="busy"
+        @save="handleSave"
+        @cancel="closeForm"
+    />
+
+    <UiEmptyState v-else-if="groups.length === 0" title="No groups yet"
+                  message="Add your first preschool group to start.">
+      <UiButton @click="openCreate">Add group</UiButton>
+    </UiEmptyState>
+
+    <ul v-else class="panel__list" role="list">
+      <GroupRow
+          v-for="group in sorted"
+          :key="group.id"
+          :group="group"
+          :selected="group.id === selectedId"
+          @select="selectedId = $event"
+          @edit="openEdit"
+          @delete="handleDelete"
+          @mark-own="handleMarkOwn"
+      />
+    </ul>
+  </section>
+</template>
+
+<style scoped>
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.panel__title {
+  font-size: var(--font-size-section);
+  font-weight: 600;
+  line-height: var(--line-height-body);
+}
+
+.panel__error {
+  color: var(--color-danger);
+  font-size: var(--font-size-body-small);
+}
+
+.panel__retry {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-danger);
+  font-size: var(--font-size-body-small);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.panel__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+</style>

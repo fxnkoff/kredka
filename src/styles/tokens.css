@@ -24,6 +24,7 @@
     --color-primary-surface: #dbeafe;
     --color-on-primary: #ffffff;
     --color-on-primary-surface: #1e40af;
+    --color-on-danger: #ffffff;
     /* Status */
     --color-danger: #b91c1c;
     --color-danger-surface: #fef2f2;
@@ -77,6 +78,7 @@
     --color-primary-surface: #1e3a8a;
     --color-on-primary: #ffffff;
     --color-on-primary-surface: #fafaf9;
+    --color-on-danger: #450a0a;
     --color-danger: #f87171;
     --color-danger-surface: #450a0a;
     --color-success: #4ade80;

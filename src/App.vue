@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppRail from './components/shell/AppRail.vue'
 import AppFooter from './components/shell/AppFooter.vue'
+import GroupsChildrenView from './views/GroupsChildrenView.vue'
 </script>
 
 <template>
@@ -8,7 +9,7 @@ import AppFooter from './components/shell/AppFooter.vue'
     <AppRail/>
     <div class="app__main">
       <main class="app__content">
-        <p class="app__placeholder">Groups and children</p>
+        <GroupsChildrenView/>
       </main>
       <AppFooter/>
     </div>
@@ -35,9 +36,5 @@ import AppFooter from './components/shell/AppFooter.vue'
   margin-inline: auto;
   padding: var(--space-3);
   container-type: inline-size;
-}
-
-.app__placeholder {
-  color: var(--color-text-secondary);
 }
 </style>

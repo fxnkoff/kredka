@@ -8,6 +8,11 @@ defineProps<{
       | 'observations'
       | 'library'
       | 'settings'
+      | 'pencil'
+      | 'star'
+      | 'trash'
+      | 'plus'
+      | 'x'
 }>()
 </script>
 
@@ -41,10 +46,27 @@ defineProps<{
       <path d="M12 6c-1.5-1.5-3.5-2-6-2v14c2.5 0 4.5.5 6 2 1.5-1.5 3.5-2 6-2V4c-2.5 0-4.5.5-6 2z"/>
       <path d="M12 6v14"/>
     </template>
-    <template v-else>
+    <template v-else-if="name === 'settings'">
       <path d="M4 7h10M18 7h2M4 17h4M12 17h8"/>
       <circle cx="16" cy="7" r="2"/>
       <circle cx="10" cy="17" r="2"/>
+    </template>
+    <template v-else-if="name === 'pencil'">
+      <path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"/>
+      <path d="M14 7l3 3"/>
+    </template>
+    <template v-else-if="name === 'star'">
+      <path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>
+    </template>
+    <template v-else-if="name === 'trash'">
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>
+      <path d="M10 11v6M14 11v6"/>
+    </template>
+    <template v-else-if="name === 'plus'">
+      <path d="M12 5v14M5 12h14"/>
+    </template>
+    <template v-else>
+      <path d="M6 6l12 12M18 6L6 18"/>
     </template>
   </svg>
 </template>
