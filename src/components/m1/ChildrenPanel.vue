@@ -33,7 +33,7 @@ const formVisible = computed(() => formMode.value !== 'closed')
 
 const visible = computed(() => {
   const list = showInactive.value ? children.value : activeChildren.value
-  return [...list].sort((a, b) => displayName(a).localeCompare(displayName(b), 'en', {sensitivity: 'base'}))
+  return [...list].sort((a, b) => displayName(a).localeCompare(displayName(b), 'pl', {sensitivity: 'base'}))
 })
 
 function displayName(child: Child): string {
@@ -201,6 +201,14 @@ async function handleDelete(child: Child): Promise<void> {
           message="Add the first child to this group."
       >
         <UiButton @click="openCreate">Add child</UiButton>
+      </UiEmptyState>
+
+      <UiEmptyState
+          v-else-if="visible.length === 0"
+          title="No active children"
+          message="This group has only inactive children."
+      >
+        <UiButton variant="secondary" @click="showInactive = true">Show inactive</UiButton>
       </UiEmptyState>
 
       <ul v-else class="panel__list" role="list">

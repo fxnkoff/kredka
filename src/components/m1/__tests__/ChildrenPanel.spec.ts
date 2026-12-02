@@ -75,4 +75,14 @@ describe('ChildrenPanel', () => {
         expect(wrapper.text()).toContain('No group selected')
         expect(childListMock).not.toHaveBeenCalled()
     })
+
+    it('shows a hint when the group has only inactive children', async () => {
+        childListMock.mockResolvedValue([child(1, 'Ewa', false)])
+
+        const wrapper = mount(ChildrenPanel, {props: {selectedGroupId: 1}})
+        await flushPromises()
+
+        expect(wrapper.text()).toContain('No active children')
+        expect(wrapper.text()).toContain('Show inactive')
+    })
 })

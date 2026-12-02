@@ -31,7 +31,7 @@ const sorted = computed(() => {
   const list = [...groups.value]
   list.sort((a, b) => {
     if (a.is_own !== b.is_own) return a.is_own ? -1 : 1
-    return a.name.localeCompare(b.name, 'en', {sensitivity: 'base'})
+    return a.name.localeCompare(b.name, 'pl', {sensitivity: 'base'})
   })
   return list
 })
@@ -112,12 +112,17 @@ async function handleDelete(group: Group): Promise<void> {
 }
 
 async function handleMarkOwn(group: Group): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  actionError.value = ''
   try {
     await groupMarkOwn(group.id)
     await load()
     selectedId.value = group.id
   } catch (error) {
     actionError.value = describeIpcError(error, 'Could not change your group. Try again.')
+  } finally {
+    busy.value = false
   }
 }
 
