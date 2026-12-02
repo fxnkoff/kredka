@@ -1,0 +1,26 @@
+vue
+Copy
+
+<script setup lang="ts">
+import {ref} from 'vue'
+import ChildrenPanel from '../components/m1/ChildrenPanel.vue'
+import GroupsPanel from '../components/m1/GroupsPanel.vue'
+
+const selectedId = ref<number | null>(null)
+</script>
+
+<template>
+  <div class="m1 sidebar">
+    <GroupsPanel v-model:selected-id="selectedId"/>
+    <ChildrenPanel :selected-group-id="selectedId"/>
+  </div>
+</template>
+
+<style scoped>
+.m1 {
+  --sidebar-basis: 24rem;
+  --sidebar-min: 30rem;
+  --sidebar-gap: var(--space-3);
+}
+</style>
+
