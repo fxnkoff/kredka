@@ -25,7 +25,18 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::db_version])
+        .invoke_handler(tauri::generate_handler![
+            commands::db_version,
+            commands::children::child_create,
+            commands::children::child_delete,
+            commands::children::child_list,
+            commands::children::child_update,
+            commands::groups::group_create,
+            commands::groups::group_delete,
+            commands::groups::group_list,
+            commands::groups::group_mark_own,
+            commands::groups::group_update,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

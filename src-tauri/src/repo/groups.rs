@@ -23,7 +23,7 @@ fn row_to_group(row: &Row<'_>) -> rusqlite::Result<Group> {
 /// Lists groups: the teacher's own group first, then by name
 /// (case-insensitive).
 pub fn list(conn: &Connection) -> Result<Vec<Group>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {GROUP_COLUMNS} FROM groups ORDER BY is_own DESC, name COLLATE NOCASE"
     ))?;
     let groups = stmt
@@ -33,12 +33,9 @@ pub fn list(conn: &Connection) -> Result<Vec<Group>> {
 }
 
 pub fn get(conn: &Connection, id: i64) -> Result<Group> {
-    conn.query_row(
-        &format!("SELECT {GROUP_COLUMNS} FROM groups WHERE id = ?1"),
-        [id],
-        row_to_group,
-    )
-    .map_err(map_not_found)
+    conn.prepare_cached(&format!("SELECT {GROUP_COLUMNS} FROM groups WHERE id = ?1"))?
+        .query_row([id], row_to_group)
+        .map_err(map_not_found)
 }
 
 /// Creates a group. Creating a second own group fails with

@@ -25,7 +25,7 @@ fn row_to_child(row: &Row<'_>) -> rusqlite::Result<Child> {
 /// Lists children, optionally narrowed to one group, ordered by last
 /// name then first name (case-insensitive).
 pub fn list(conn: &Connection, group_id: Option<i64>) -> Result<Vec<Child>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT {CHILD_COLUMNS} FROM children
          WHERE (?1 IS NULL OR group_id = ?1)
          ORDER BY last_name COLLATE NOCASE, first_name COLLATE NOCASE"
@@ -37,11 +37,10 @@ pub fn list(conn: &Connection, group_id: Option<i64>) -> Result<Vec<Child>> {
 }
 
 pub fn get(conn: &Connection, id: i64) -> Result<Child> {
-    conn.query_row(
-        &format!("SELECT {CHILD_COLUMNS} FROM children WHERE id = ?1"),
-        [id],
-        row_to_child,
-    )
+    conn.prepare_cached(&format!(
+        "SELECT {CHILD_COLUMNS} FROM children WHERE id = ?1"
+    ))?
+    .query_row([id], row_to_child)
     .map_err(map_not_found)
 }
 

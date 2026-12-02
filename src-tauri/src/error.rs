@@ -1,6 +1,7 @@
 //! Core error type. Commands surface these as structured errors,
 //! never as bare strings.
 
+use serde::Serialize;
 use std::fmt;
 
 /// Errors raised by the core domain and repository layers.
@@ -16,6 +17,8 @@ pub enum Error {
     InvalidGroupId(i64),
     /// A database-level failure we do not model explicitly.
     Database(rusqlite::Error),
+    /// The shared database mutex is poisoned after a panic.
+    Poisoned,
 }
 
 impl fmt::Display for Error {
@@ -26,6 +29,7 @@ impl fmt::Display for Error {
             Error::OwnGroupAlreadyExists => write!(f, "another group is already marked as own"),
             Error::InvalidGroupId(id) => write!(f, "group {id} does not exist"),
             Error::Database(err) => write!(f, "database error: {err}"),
+            Error::Poisoned => write!(f, "database lock is poisoned"),
         }
     }
 }
@@ -45,5 +49,44 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
+/// Serializes the error across IPC as `{ code, message }` so the UI can
+/// branch on the kind of failure instead of parsing text.
+impl Serialize for Error {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let code = match self {
+            Error::NotFound => "not_found",
+            Error::GroupHasChildren(_) => "group_has_children",
+            Error::OwnGroupAlreadyExists => "own_group_already_exists",
+            Error::InvalidGroupId(_) => "invalid_group_id",
+            Error::Database(_) => "database",
+            Error::Poisoned => "poisoned",
+        };
+        let mut state = serializer.serialize_struct("Error", 2)?;
+        state.serialize_field("code", code)?;
+        state.serialize_field("message", &self.to_string())?;
+        state.end()
+    }
+}
+
 /// Convenience alias used across the core.
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serializes_to_code_and_message() {
+        let json = serde_json::to_value(Error::GroupHasChildren(7)).unwrap();
+        assert_eq!(json["code"], "group_has_children");
+        assert_eq!(json["message"], "group 7 still has children");
+
+        let json = serde_json::to_value(Error::NotFound).unwrap();
+        assert_eq!(json["code"], "not_found");
+        assert_eq!(json["message"], "record not found");
+    }
+}
