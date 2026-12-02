@@ -24,11 +24,12 @@ function submit(): void {
     nameError.value = 'Name is required.'
     return
   }
+  const trimmedNote = note.value.trim()
   emit('save', {
     name: name.value.trim(),
     is_english: isEnglish.value,
     is_own: isOwn.value,
-    note: note.value.trim() === '' ? null : note.value,
+    note: trimmedNote === '' ? null : trimmedNote,
   })
 }
 </script>

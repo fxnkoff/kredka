@@ -39,12 +39,15 @@ function submit(): void {
     return
   }
 
+  const trimmedLastName = lastName.value.trim()
+  const trimmedNote = note.value.trim()
+
   emit('save', {
     group_id: group,
     first_name: first,
-    last_name: lastName.value.trim() === '' ? null : lastName.value.trim(),
+    last_name: trimmedLastName === '' ? null : trimmedLastName,
     active: active.value,
-    note: note.value.trim() === '' ? null : note.value,
+    note: trimmedNote === '' ? null : trimmedNote,
   })
 }
 </script>
