@@ -24,6 +24,20 @@ pub fn sqlite_version(conn: &Connection) -> rusqlite::Result<String> {
     conn.query_row("SELECT sqlite_version()", [], |row| row.get(0))
 }
 
+/// Opens an isolated in-memory database for integration tests: the same
+/// foreign-key enforcement and schema as `open`, without WAL pragmas
+/// (in-memory databases ignore WAL).
+#[cfg(test)]
+pub(crate) fn open_test() -> Connection {
+    let mut conn = Connection::open_in_memory().expect("open in-memory database");
+    conn.busy_timeout(std::time::Duration::from_millis(5_000))
+        .expect("set busy_timeout");
+    conn.pragma_update(None, "foreign_keys", "ON")
+        .expect("enable foreign_keys");
+    migrations::migrate(&mut conn).expect("apply migrations");
+    conn
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

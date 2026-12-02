@@ -1,5 +1,8 @@
 mod commands;
 mod db;
+pub mod domain;
+pub mod error;
+pub mod repo;
 pub mod time_util;
 
 use std::sync::Mutex;
