@@ -128,7 +128,7 @@ onMounted(load)
   <section class="panel" aria-label="Groups">
     <header class="panel__header">
       <h2 class="panel__title">Groups</h2>
-      <UiButton v-if="!formVisible" @click="openCreate">Add group</UiButton>
+      <UiButton v-if="!formVisible && groups.length > 0" @click="openCreate">Add group</UiButton>
     </header>
 
     <p v-if="loadError" class="panel__error" role="alert">

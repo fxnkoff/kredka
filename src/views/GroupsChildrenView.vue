@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {ref} from 'vue'
+import ChildrenPanel from '../components/m1/ChildrenPanel.vue'
 import GroupsPanel from '../components/m1/GroupsPanel.vue'
 
 const selectedId = ref<number | null>(null)
@@ -8,9 +9,7 @@ const selectedId = ref<number | null>(null)
 <template>
   <div class="m1 sidebar">
     <GroupsPanel v-model:selected-id="selectedId"/>
-    <section class="m1__children" aria-label="Children">
-      <p class="m1__placeholder">Children list (next commit)</p>
-    </section>
+    <ChildrenPanel :selected-group-id="selectedId"/>
   </div>
 </template>
 
@@ -21,14 +20,13 @@ const selectedId = ref<number | null>(null)
   --sidebar-gap: var(--space-3);
 }
 
-.m1__children {
-  min-block-size: 12rem;
-  padding: var(--space-3);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
-}
+@container (max-width: 45rem) {
+  .m1 {
+    display: block;
+  }
 
-.m1__placeholder {
-  color: var(--color-text-secondary);
+  .m1 > * + * {
+    margin-top: var(--space-3);
+  }
 }
 </style>

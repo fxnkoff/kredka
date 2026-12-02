@@ -168,7 +168,7 @@ async function handleDelete(child: Child): Promise<void> {
             v-model="showInactive"
             :label="`Show inactive (${inactiveCount})`"
         />
-        <UiButton v-if="!formVisible" @click="openCreate">Add child</UiButton>
+        <UiButton v-if="!formVisible && children.length > 0" @click="openCreate">Add child</UiButton>
       </header>
 
       <p v-if="loadError" class="panel__error" role="alert">
