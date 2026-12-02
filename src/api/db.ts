@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { asRecord, call } from './ipc'
 
 export interface DbVersionInfo {
     schema_version: number
@@ -6,17 +6,13 @@ export interface DbVersionInfo {
 }
 
 function parseDbVersionInfo(raw: unknown): DbVersionInfo {
-    if (typeof raw !== 'object' || raw === null) {
+    const v = asRecord(raw, 'db_version')
+    if (typeof v.schema_version !== 'number' || typeof v.sqlite_version !== 'string') {
         throw new Error('db_version: unexpected payload')
     }
-    const { schema_version, sqlite_version } = raw as Record<string, unknown>
-    if (typeof schema_version !== 'number' || typeof sqlite_version !== 'string') {
-        throw new Error('db_version: unexpected payload')
-    }
-    return { schema_version, sqlite_version }
+    return { schema_version: v.schema_version, sqlite_version: v.sqlite_version }
 }
 
 export async function dbVersion(): Promise<DbVersionInfo> {
-    const raw: unknown = await invoke('db_version')
-    return parseDbVersionInfo(raw)
+    return call('db_version', parseDbVersionInfo)
 }
