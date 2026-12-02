@@ -1,0 +1,88 @@
+/* Design tokens exported from the Figma "Kredka" file (Tokens page).
+   Light values are the default; dark values are verified for WCAG AA and
+   stay unused until the Settings module ships. Keep names 1:1 with the
+   Figma variable names. Layer order first: base, then layouts; scoped
+   component styles stay unlayered and win the cascade without !important. */
+
+@layer base, layouts;
+
+:root {
+    /* Surfaces */
+    --color-surface: #ffffff;
+    --color-surface-raised: #fafaf9;
+    --color-surface-muted: #f5f5f4;
+    /* Borders */
+    --color-border: #e7e5e4;
+    --color-border-strong: #78716c;
+    /* Text */
+    --color-text-primary: #1c1917;
+    --color-text-secondary: #57534e;
+    --color-text-disabled: #78716c;
+    /* Accent (blue, review decision 2.12.2026) */
+    --color-primary: #2563eb;
+    --color-primary-hover: #1d4ed8;
+    --color-primary-surface: #dbeafe;
+    --color-on-primary: #ffffff;
+    --color-on-primary-surface: #1e40af;
+    --color-on-danger: #ffffff;
+    /* Status */
+    --color-danger: #b91c1c;
+    --color-danger-surface: #fef2f2;
+    --color-success: #15803d;
+    --color-success-surface: #f0fdf4;
+    --color-info: #1e40af;
+    --color-info-surface: #dbeafe;
+    --color-focus: #2563eb;
+    /* Spacing (8pt grid; 4px only inside small components) */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 16px;
+    --space-4: 24px;
+    --space-5: 32px;
+    --space-6: 48px;
+    /* Radii */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-full: 999px;
+    /* Typography */
+    --font-family: 'Inter Variable', system-ui, sans-serif;
+    --font-size-caption: 12px;
+    --font-size-body-small: 14px;
+    --font-size-body: 16px;
+    --font-size-section: 20px;
+    --font-size-page-title: 24px;
+    --line-height-caption: 16px;
+    --line-height-body: 24px;
+    /* Controls */
+    --control-height: 36px;
+    --input-height: 40px;
+    --target-min: 24px;
+    --focus-ring: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-focus);
+    /* Layout */
+    --rail-width: 88px;
+    --footer-height: 48px;
+}
+
+[data-theme='dark'] {
+    --color-surface: #1c1917;
+    --color-surface-raised: #292524;
+    --color-surface-muted: #44403c;
+    --color-border: #44403c;
+    --color-border-strong: #78716c;
+    --color-text-primary: #fafaf9;
+    --color-text-secondary: #d6d3d1;
+    --color-text-disabled: #a8a29e;
+    --color-primary: #2563eb;
+    --color-primary-hover: #1d4ed8;
+    --color-primary-surface: #1e3a8a;
+    --color-on-primary: #ffffff;
+    --color-on-primary-surface: #fafaf9;
+    --color-on-danger: #450a0a;
+    --color-danger: #f87171;
+    --color-danger-surface: #450a0a;
+    --color-success: #4ade80;
+    --color-success-surface: #14532d;
+    --color-info: #7dd3fc;
+    --color-info-surface: #0c4a6e;
+    --color-focus: #60a5fa;
+}
