@@ -1,51 +1,43 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import WeekView from './components/WeekView.vue'
-import { dbVersion, type DbVersionInfo } from './api/db'
-
-const dbInfo = ref<DbVersionInfo | null>(null)
-const dbError = ref<string | null>(null)
-
-onMounted(async () => {
-  try {
-    dbInfo.value = await dbVersion()
-  } catch (error) {
-    dbError.value = error instanceof Error ? error.message : String(error)
-  }
-})
+import AppRail from './components/shell/AppRail.vue'
+import AppFooter from './components/shell/AppFooter.vue'
 </script>
 
 <template>
-  <main class="app">
-    <h1 class="app__title">Kredka</h1>
-    <WeekView />
-    <footer class="app__status">
-      <p v-if="dbInfo">
-        SQLite {{ dbInfo.sqlite_version }}, schema {{ dbInfo.schema_version }}
-      </p>
-      <p v-else-if="dbError" role="alert">{{ dbError }}</p>
-      <p v-else>Loading database...</p>
-    </footer>
-  </main>
+  <div class="app">
+    <AppRail/>
+    <div class="app__main">
+      <main class="app__content">
+        <p class="app__placeholder">Groups and children</p>
+      </main>
+      <AppFooter/>
+    </div>
+  </div>
 </template>
 
 <style scoped>
 .app {
   display: flex;
+  min-block-size: 100vh;
+}
+
+.app__main {
+  flex: 1;
+  display: flex;
   flex-direction: column;
-  min-height: 100vh;
-  padding: 1rem;
-  box-sizing: border-box;
+  min-inline-size: 0;
 }
 
-.app__title {
-  margin: 0 0 1rem;
-  font-size: 1.25rem;
+.app__content {
+  flex: 1;
+  inline-size: 100%;
+  max-inline-size: var(--content-max);
+  margin-inline: auto;
+  padding: var(--space-3);
+  container-type: inline-size;
 }
 
-.app__status {
-  margin-top: 1rem;
-  color: #52525b;
-  font-size: 0.875rem;
+.app__placeholder {
+  color: var(--color-text-secondary);
 }
 </style>
