@@ -61,7 +61,6 @@
     /* Layout */
     --rail-width: 88px;
     --footer-height: 48px;
-    --content-max: 1280px;
 }
 
 [data-theme='dark'] {

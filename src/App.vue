@@ -32,9 +32,8 @@ import GroupsChildrenView from './views/GroupsChildrenView.vue'
 .app__content {
   flex: 1;
   inline-size: 100%;
-  max-inline-size: var(--content-max);
-  margin-inline: auto;
   padding: var(--space-3);
   container-type: inline-size;
+  padding-inline: clamp(16px, 2.5vw, 32px);
 }
 </style>
