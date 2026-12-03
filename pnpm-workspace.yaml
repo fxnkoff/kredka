@@ -1,0 +1,7 @@
+allowBuilds:
+  edgedriver: false
+  esbuild: true
+  geckodriver: false
+
+overrides:
+  "@wdio/globals": "9.33.1"
