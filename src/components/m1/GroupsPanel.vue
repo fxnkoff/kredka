@@ -11,6 +11,7 @@ import {
 } from '../../api/groups'
 import {describeIpcError} from '../../api/errors'
 import UiButton from '../ui/UiButton.vue'
+import UiConfirmDialog from '../ui/UiConfirmDialog.vue'
 import UiEmptyState from '../ui/UiEmptyState.vue'
 import UiSkeleton from '../ui/UiSkeleton.vue'
 import GroupForm from './GroupForm.vue'
@@ -26,6 +27,7 @@ const formMode = ref<'closed' | 'create' | 'edit'>('closed')
 const editing = ref<Group | null>(null)
 const formError = ref('')
 const busy = ref(false)
+const pendingDelete = ref<Group | null>(null)
 
 const sorted = computed(() => {
   const list = [...groups.value]
@@ -99,15 +101,24 @@ async function handleSave(input: GroupInput): Promise<void> {
   }
 }
 
-async function handleDelete(group: Group): Promise<void> {
-  // TODO: replace with an accessible custom dialog (Inclusive Components, Modal Dialogs)
-  if (!window.confirm(`Delete group "${group.name}"?`)) return
+function handleDelete(group: Group): void {
+  pendingDelete.value = group
+}
+
+async function confirmDelete(): Promise<void> {
+  const group = pendingDelete.value
+  if (!group || busy.value) return
+  busy.value = true
   try {
     await groupDelete(group.id)
+    pendingDelete.value = null
     await load()
     if (selectedId.value === group.id) selectDefault()
   } catch (error) {
+    pendingDelete.value = null
     actionError.value = describeIpcError(error, 'Could not delete the group. Try again.')
+  } finally {
+    busy.value = false
   }
 }
 
@@ -175,6 +186,15 @@ onMounted(load)
           @mark-own="handleMarkOwn"
       />
     </ul>
+
+    <UiConfirmDialog
+        :open="pendingDelete !== null"
+        title="Delete group"
+        :message="`Delete '${pendingDelete?.name}'? This cannot be undone.`"
+        :busy="busy"
+        @confirm="confirmDelete"
+        @cancel="pendingDelete = null"
+    />
   </section>
 </template>
 
