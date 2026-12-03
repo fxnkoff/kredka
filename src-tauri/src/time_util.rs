@@ -62,6 +62,41 @@ pub fn days_from_civil(year: i32, month: u32, day: u32) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
+/// Parses a "YYYY-MM-DD" date into days since 1970-01-01. Accepts only
+/// real calendar dates: the value is round-tripped through
+/// `days_from_civil`, so "2026-02-30" or "2026-13-01" fail.
+pub fn parse_date(date: &str) -> Option<i64> {
+    let bytes = date.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return None;
+    }
+    let year: i32 = date[0..4].parse().ok()?;
+    let month: u32 = date[5..7].parse().ok()?;
+    let day: u32 = date[8..10].parse().ok()?;
+    if !(1..=12).contains(&month) || day == 0 {
+        return None;
+    }
+    let days = days_from_civil(year, month, day);
+    if civil_from_days(days) != (year, month, day) {
+        return None;
+    }
+    Some(days)
+}
+
+/// Parses a 24-hour "HH:MM" time into minutes since midnight.
+pub fn parse_time(time: &str) -> Option<i32> {
+    let bytes = time.as_bytes();
+    if bytes.len() != 5 || bytes[2] != b':' {
+        return None;
+    }
+    let hour: i32 = time[0..2].parse().ok()?;
+    let minute: i32 = time[3..5].parse().ok()?;
+    if !(0..=23).contains(&hour) || !(0..=59).contains(&minute) {
+        return None;
+    }
+    Some(hour * 60 + minute)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -109,5 +144,36 @@ mod tests {
     fn unix_epoch_is_day_zero() {
         assert_eq!(days_from_civil(1970, 1, 1), 0);
         assert_eq!(days_from_civil(1969, 12, 31), -1);
+    }
+
+    #[test]
+    fn parse_date_accepts_real_dates_rejects_everything_else() {
+        assert_eq!(parse_date("2026-12-07"), Some(days_from_civil(2026, 12, 7)));
+        assert_eq!(parse_date("2028-02-29"), Some(days_from_civil(2028, 2, 29)));
+        assert_eq!(parse_date("1970-01-01"), Some(0));
+
+        for bad in [
+            "2026-02-30",           // impossible day
+            "2026-13-01",           // impossible month
+            "2026-00-10",           // month zero
+            "2026-1-01",            // not zero-padded
+            "2026-12-7",            // not zero-padded
+            "2026-12-07T00:00:00Z", // a timestamp, not a date
+            "not-a-date",
+            "",
+        ] {
+            assert_eq!(parse_date(bad), None, "unexpectedly accepted {bad}");
+        }
+    }
+
+    #[test]
+    fn parse_time_accepts_minutes_of_day_rejects_everything_else() {
+        assert_eq!(parse_time("00:00"), Some(0));
+        assert_eq!(parse_time("09:30"), Some(570));
+        assert_eq!(parse_time("23:59"), Some(1_439));
+
+        for bad in ["9:30", "24:00", "09:60", "0930", "", "09:3O"] {
+            assert_eq!(parse_time(bad), None, "unexpectedly accepted {bad}");
+        }
     }
 }

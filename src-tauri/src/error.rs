@@ -15,6 +15,22 @@ pub enum Error {
     OwnGroupAlreadyExists,
     /// The referenced group does not exist.
     InvalidGroupId(i64),
+    /// A value is not a well-formed ISO date (YYYY-MM-DD).
+    InvalidDate(String),
+    /// A value is not a well-formed 24-hour time (HH:MM).
+    InvalidTime(String),
+    /// Only one of time_start/time_end was provided.
+    IncompleteTime,
+    /// time_end is not later than time_start; ranges cannot cross midnight.
+    InvalidTimeRange,
+    /// A stored event kind does not match the known set (corrupt data).
+    InvalidKind(String),
+    /// A stored day note scope does not match the known set (corrupt data).
+    InvalidScope(String),
+    /// A required name is empty or whitespace.
+    EmptyName,
+    /// A school year ends on or before its start.
+    InvalidSchoolYearRange,
     /// A database-level failure we do not model explicitly.
     Database(rusqlite::Error),
     /// The shared database mutex is poisoned after a panic.
@@ -28,6 +44,14 @@ impl fmt::Display for Error {
             Error::GroupHasChildren(id) => write!(f, "group {id} still has children"),
             Error::OwnGroupAlreadyExists => write!(f, "another group is already marked as own"),
             Error::InvalidGroupId(id) => write!(f, "group {id} does not exist"),
+            Error::InvalidDate(value) => write!(f, "invalid date: {value}"),
+            Error::InvalidTime(value) => write!(f, "invalid time: {value}"),
+            Error::IncompleteTime => write!(f, "time_start and time_end must be given together"),
+            Error::InvalidTimeRange => write!(f, "time_end must be later than time_start"),
+            Error::InvalidKind(value) => write!(f, "invalid event kind: {value}"),
+            Error::InvalidScope(value) => write!(f, "invalid day note scope: {value}"),
+            Error::EmptyName => write!(f, "name must not be empty"),
+            Error::InvalidSchoolYearRange => write!(f, "school year end must be after its start"),
             Error::Database(err) => write!(f, "database error: {err}"),
             Error::Poisoned => write!(f, "database lock is poisoned"),
         }
@@ -62,6 +86,14 @@ impl Serialize for Error {
             Error::GroupHasChildren(_) => "group_has_children",
             Error::OwnGroupAlreadyExists => "own_group_already_exists",
             Error::InvalidGroupId(_) => "invalid_group_id",
+            Error::InvalidDate(_) => "invalid_date",
+            Error::InvalidTime(_) => "invalid_time",
+            Error::IncompleteTime => "incomplete_time",
+            Error::InvalidTimeRange => "invalid_time_range",
+            Error::InvalidKind(_) => "invalid_kind",
+            Error::InvalidScope(_) => "invalid_scope",
+            Error::EmptyName => "empty_name",
+            Error::InvalidSchoolYearRange => "invalid_school_year_range",
             Error::Database(_) => "database",
             Error::Poisoned => "poisoned",
         };
@@ -88,5 +120,9 @@ mod tests {
         let json = serde_json::to_value(Error::NotFound).unwrap();
         assert_eq!(json["code"], "not_found");
         assert_eq!(json["message"], "record not found");
+
+        let json = serde_json::to_value(Error::InvalidTimeRange).unwrap();
+        assert_eq!(json["code"], "invalid_time_range");
+        assert_eq!(json["message"], "time_end must be later than time_start");
     }
 }
