@@ -2,6 +2,8 @@
 //! payloads and typed errors across IPC.
 
 pub mod children;
+pub mod day_notes;
+pub mod events;
 pub mod groups;
 
 use serde::Serialize;
