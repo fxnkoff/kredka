@@ -2,15 +2,25 @@
 // (see src-tauri/src/error.rs) and every payload is validated at the
 // boundary, because `invoke` is `unknown` end to end.
 
-import { invoke } from '@tauri-apps/api/core'
+import {invoke} from '@tauri-apps/api/core'
 
 export type IpcErrorCode =
     | 'not_found'
     | 'group_has_children'
     | 'own_group_already_exists'
     | 'invalid_group_id'
+    | 'invalid_date'
+    | 'invalid_time'
+    | 'incomplete_time'
+    | 'invalid_time_range'
+    | 'invalid_kind'
+    | 'invalid_scope'
+    | 'empty_name'
+    | 'invalid_school_year_range'
     | 'database'
     | 'poisoned'
+    | 'group_has_events'
+    | 'group_has_day_notes'
     | 'unknown'
 
 export class IpcError extends Error {
@@ -25,7 +35,7 @@ export class IpcError extends Error {
 
 function toIpcError(raw: unknown): IpcError {
     if (typeof raw === 'object' && raw !== null) {
-        const { code, message } = raw as Record<string, unknown>
+        const {code, message} = raw as Record<string, unknown>
         if (typeof code === 'string' && typeof message === 'string') {
             return new IpcError(code as IpcErrorCode, message)
         }
