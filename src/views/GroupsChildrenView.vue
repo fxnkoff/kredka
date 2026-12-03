@@ -4,12 +4,13 @@ import ChildrenPanel from '../components/m1/ChildrenPanel.vue'
 import GroupsPanel from '../components/m1/GroupsPanel.vue'
 
 const selectedId = ref<number | null>(null)
+const groupsPanel = ref<InstanceType<typeof GroupsPanel> | null>(null)
 </script>
 
 <template>
   <div class="m1 sidebar">
-    <GroupsPanel v-model:selected-id="selectedId"/>
-    <ChildrenPanel :selected-group-id="selectedId"/>
+    <GroupsPanel ref="groupsPanel" v-model:selected-id="selectedId"/>
+    <ChildrenPanel :selected-group-id="selectedId" @changed="groupsPanel?.refreshCounts()"/>
   </div>
 </template>
 

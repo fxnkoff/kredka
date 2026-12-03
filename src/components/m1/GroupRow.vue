@@ -86,7 +86,6 @@ const emit = defineEmits<{
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  min-inline-size: 0;
 }
 
 .row__name {

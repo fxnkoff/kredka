@@ -80,6 +80,16 @@ async function load(): Promise<void> {
   }
 }
 
+// Counts-only refresh for child mutations elsewhere in the view:
+// no loading flash, keeps the current selection untouched.
+async function refreshCounts(): Promise<void> {
+  try {
+    counts.value = countByGroup(await childList(null))
+  } catch {
+    // Best-effort: the next full load retries.
+  }
+}
+
 function selectDefault(): void {
   const own = groups.value.find((group) => group.is_own)
   selectedId.value = own?.id ?? groups.value[0]?.id ?? null
@@ -165,6 +175,8 @@ async function handleMarkOwn(group: Group): Promise<void> {
 }
 
 onMounted(load)
+
+defineExpose({refreshCounts})
 </script>
 
 <template>

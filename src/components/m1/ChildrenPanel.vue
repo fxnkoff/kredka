@@ -15,6 +15,10 @@ import ChildRow from './ChildRow.vue'
 // a local app, one cheap IPC round-trip, keeps panels independent.
 const props = withDefaults(defineProps<{ selectedGroupId?: number | null }>(), {selectedGroupId: null})
 
+// Tells the parent view that a child was created/updated/deleted, so sibling
+// panels can refresh derived data (group child counts).
+const emit = defineEmits<{ changed: [] }>()
+
 const children = shallowRef<Child[]>([])
 const groups = shallowRef<Group[]>([])
 const loading = ref(false)
@@ -113,6 +117,7 @@ async function handleSave(input: ChildInput): Promise<void> {
     }
     closeForm()
     await load()
+    emit('changed')
   } catch (error) {
     formError.value = describeIpcError(error, 'Could not save the child. Try again.')
   } finally {
@@ -133,6 +138,7 @@ async function handleToggleActive(child: Child): Promise<void> {
       note: child.note,
     })
     await load()
+    emit('changed')
   } catch (error) {
     actionError.value = describeIpcError(error, 'Could not change the child. Try again.')
   } finally {
@@ -152,6 +158,7 @@ async function confirmDelete(): Promise<void> {
     await childDelete(target.id)
     pendingDelete.value = null
     await load()
+    emit('changed')
   } catch (error) {
     pendingDelete.value = null
     actionError.value = describeIpcError(error, 'Could not delete the child. Try again.')
