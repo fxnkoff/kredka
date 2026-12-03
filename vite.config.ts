@@ -32,9 +32,11 @@ export default defineConfig(() => ({
     },
     envPrefix: ['VITE_', 'TAURI_ENV_'],
 
-    // Vitest: component tests run in happy-dom
+    // Vitest: component tests run in happy-dom; E2E specs (e2e/**) belong to
+    // the WebdriverIO suite in wdio.conf.ts, not the unit runner
     test: {
         environment: 'happy-dom',
         setupFiles: ['src/test/setup.ts'],
+        include: ['src/**/*.{test,spec}.?(c|m)[jt]s?(x)'],
     },
 }));
