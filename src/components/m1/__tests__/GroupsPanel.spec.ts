@@ -4,6 +4,7 @@ import GroupsPanel from '../GroupsPanel.vue'
 
 const groupListMock = vi.hoisted(() => vi.fn())
 const groupDeleteMock = vi.hoisted(() => vi.fn())
+const childListMock = vi.hoisted(() => vi.fn())
 vi.mock('../../../api/groups', () => ({
     groupList: groupListMock,
     groupCreate: vi.fn(),
@@ -11,6 +12,7 @@ vi.mock('../../../api/groups', () => ({
     groupDelete: groupDeleteMock,
     groupMarkOwn: vi.fn(),
 }))
+vi.mock('../../../api/children', () => ({childList: childListMock}))
 
 function group(id: number, name: string, isOwn = false) {
     return {
@@ -24,9 +26,24 @@ function group(id: number, name: string, isOwn = false) {
     }
 }
 
+function child(id: number, groupId: number, active = true) {
+    return {
+        id,
+        group_id: groupId,
+        first_name: 'Jan',
+        last_name: null,
+        active,
+        note: null,
+        created_at: '2026-12-02T10:00:00Z',
+        updated_at: '2026-12-02T10:00:00Z',
+    }
+}
+
 beforeEach(() => {
     groupListMock.mockReset()
     groupDeleteMock.mockReset()
+    childListMock.mockReset()
+    childListMock.mockResolvedValue([])
 })
 
 describe('GroupsPanel', () => {
@@ -46,6 +63,21 @@ describe('GroupsPanel', () => {
         expect(wrapper.props('selectedId')).toBe(1)
     })
 
+    it('shows child counts in the group rows', async () => {
+        groupListMock.mockResolvedValue([group(1, 'Kredki'), group(2, 'Zerówka', true)])
+        childListMock.mockResolvedValue([
+            child(1, 1),
+            child(2, 1, false),
+            child(3, 1),
+        ])
+
+        const wrapper = mount(GroupsPanel, {props: {selectedId: null}})
+        await flushPromises()
+
+        const counts = wrapper.findAll('.row__count').map((row) => row.text())
+        expect(counts).toEqual(['0 children', '2 of 3 children'])
+    })
+
     it('shows the empty state when there are no groups', async () => {
         groupListMock.mockResolvedValue([])
         const wrapper = mount(GroupsPanel, {props: {selectedId: null}})
@@ -56,6 +88,7 @@ describe('GroupsPanel', () => {
 
     it('shows a human-readable error when loading fails', async () => {
         groupListMock.mockRejectedValue({code: 'database', message: 'boom'})
+        childListMock.mockRejectedValue({code: 'database', message: 'boom'})
         const wrapper = mount(GroupsPanel, {props: {selectedId: null}})
         await flushPromises()
 
