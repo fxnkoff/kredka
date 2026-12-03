@@ -35,6 +35,10 @@ pub enum Error {
     Database(rusqlite::Error),
     /// The shared database mutex is poisoned after a panic.
     Poisoned,
+    /// The group still has planned events, so it cannot be deleted.
+    GroupHasEvents(i64),
+    /// The group still has day notes, so it cannot be deleted.
+    GroupHasDayNotes(i64),
 }
 
 impl fmt::Display for Error {
@@ -54,6 +58,8 @@ impl fmt::Display for Error {
             Error::InvalidSchoolYearRange => write!(f, "school year end must be after its start"),
             Error::Database(err) => write!(f, "database error: {err}"),
             Error::Poisoned => write!(f, "database lock is poisoned"),
+            Error::GroupHasEvents(id) => write!(f, "group {id} still has planned events"),
+            Error::GroupHasDayNotes(id) => write!(f, "group {id} still has day notes"),
         }
     }
 }
@@ -96,6 +102,8 @@ impl Serialize for Error {
             Error::InvalidSchoolYearRange => "invalid_school_year_range",
             Error::Database(_) => "database",
             Error::Poisoned => "poisoned",
+            Error::GroupHasEvents(_) => "group_has_events",
+            Error::GroupHasDayNotes(_) => "group_has_day_notes",
         };
         let mut state = serializer.serialize_struct("Error", 2)?;
         state.serialize_field("code", code)?;
