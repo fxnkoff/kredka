@@ -70,7 +70,9 @@ describe('smoke', () => {
     it('round-trips planner events and day notes over IPC', async () => {
         // browser.tauri.execute serializes this callback and runs it in the
         // page context, so the whole round-trip must be self-contained:
-        // spec-scope variables do not survive the transport.
+        // spec-scope variables do not survive the transport. Deliberately
+        // a .then chain, not async/await: the serialized callback must not
+        // depend on transpilation helpers that do not exist in the page.
         const round = (await browser.tauri.execute(({ core }) =>
             core
                 .invoke('group_create', {
