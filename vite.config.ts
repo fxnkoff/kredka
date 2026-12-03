@@ -35,5 +35,6 @@ export default defineConfig(() => ({
     // Vitest: component tests run in happy-dom
     test: {
         environment: 'happy-dom',
+        setupFiles: ['src/test/setup.ts'],
     },
 }));
