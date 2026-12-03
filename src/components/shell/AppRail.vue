@@ -2,17 +2,28 @@
 import {computed} from 'vue'
 import {t} from '../../i18n'
 import UiIcon from '../ui/UiIcon.vue'
+import type {ViewId} from './view-id'
 
 interface RailItem {
+  id?: ViewId
   label: string
   icon: 'groups' | 'planner' | 'ideas' | 'notes' | 'observations' | 'library' | 'settings'
   active: boolean
   enabled: boolean
 }
 
+const props = defineProps<{ active: ViewId }>()
+const emit = defineEmits<{ select: [view: ViewId] }>()
+
+function select(item: RailItem): void {
+  if (item.enabled && item.id !== undefined) {
+    emit('select', item.id)
+  }
+}
+
 const items = computed<RailItem[]>(() => [
-  {label: t('shell.groups'), icon: 'groups', active: true, enabled: true},
-  {label: t('shell.planner'), icon: 'planner', active: false, enabled: false},
+  {id: 'groups', label: t('shell.groups'), icon: 'groups', active: props.active === 'groups', enabled: true},
+  {id: 'planner', label: t('shell.planner'), icon: 'planner', active: props.active === 'planner', enabled: true},
   {label: t('shell.ideas'), icon: 'ideas', active: false, enabled: false},
   {label: t('shell.notes'), icon: 'notes', active: false, enabled: false},
   {label: t('shell.observations'), icon: 'observations', active: false, enabled: false},
@@ -31,6 +42,7 @@ const items = computed<RailItem[]>(() => [
             :class="{ 'rail__button--active': item.active }"
             :disabled="!item.enabled"
             :aria-current="item.active ? 'page' : undefined"
+            @click="select(item)"
         >
           <UiIcon :name="item.icon"/>
           <span class="rail__label">{{ item.label }}</span>

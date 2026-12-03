@@ -1,15 +1,23 @@
 <script setup lang="ts">
-import AppRail from './components/shell/AppRail.vue'
+import {shallowRef} from 'vue'
 import AppFooter from './components/shell/AppFooter.vue'
+import AppRail from './components/shell/AppRail.vue'
+import type {ViewId} from './components/shell/view-id'
 import GroupsChildrenView from './views/GroupsChildrenView.vue'
+import PlannerView from './views/PlannerView.vue'
+
+// No router by design: two views do not justify a dependency.
+// App owns the active view; the rail reports the user's selection.
+const view = shallowRef<ViewId>('groups')
 </script>
 
 <template>
   <div class="app">
-    <AppRail/>
+    <AppRail :active="view" @select="view = $event"/>
     <div class="app__main">
       <main class="app__content">
-        <GroupsChildrenView/>
+        <GroupsChildrenView v-if="view === 'groups'"/>
+        <PlannerView v-else/>
       </main>
       <AppFooter/>
     </div>
