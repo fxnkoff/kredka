@@ -9,6 +9,7 @@ import {
   type Group,
   type GroupInput,
 } from '../../api/groups'
+import {childList, type Child} from '../../api/children'
 import {describeIpcError} from '../../api/errors'
 import UiButton from '../ui/UiButton.vue'
 import UiConfirmDialog from '../ui/UiConfirmDialog.vue'
@@ -20,6 +21,9 @@ import GroupRow from './GroupRow.vue'
 const selectedId = defineModel<number | null>('selectedId', {required: true})
 
 const groups = shallowRef<Group[]>([])
+// Active/total children per group, from one child_list(null) round trip
+// (the core returns every child for a null group id).
+const counts = shallowRef<Map<number, { active: number; total: number }>>(new Map())
 const loading = ref(true)
 const loadError = ref('')
 const actionError = ref('')
@@ -40,11 +44,34 @@ const sorted = computed(() => {
 
 const formVisible = computed(() => formMode.value !== 'closed')
 
+function countByGroup(children: Child[]): Map<number, { active: number; total: number }> {
+  const map = new Map<number, { active: number; total: number }>()
+  for (const child of children) {
+    const entry = map.get(child.group_id) ?? {active: 0, total: 0}
+    entry.total += 1
+    if (child.active) entry.active += 1
+    map.set(child.group_id, entry)
+  }
+  return map
+}
+
+function countLabel(group: Group): string {
+  const entry = counts.value.get(group.id)
+  const active = entry?.active ?? 0
+  const total = entry?.total ?? 0
+  if (total === active) {
+    return `${active} ${active === 1 ? 'child' : 'children'}`
+  }
+  return `${active} of ${total} children`
+}
+
 async function load(): Promise<void> {
   loading.value = true
   loadError.value = ''
   try {
-    groups.value = await groupList()
+    const [loadedGroups, allChildren] = await Promise.all([groupList(), childList(null)])
+    groups.value = loadedGroups
+    counts.value = countByGroup(allChildren)
     if (selectedId.value === null) selectDefault()
   } catch (error) {
     loadError.value = describeIpcError(error, 'Could not load groups. Try again.')
@@ -180,6 +207,7 @@ onMounted(load)
           :key="group.id"
           :group="group"
           :selected="group.id === selectedId"
+          :count-label="countLabel(group)"
           @select="selectedId = $event"
           @edit="openEdit"
           @delete="handleDelete"
