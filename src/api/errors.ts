@@ -2,18 +2,19 @@
 // non-technical messages. The fallback covers anything unexpected.
 
 import {IpcError} from './ipc'
+import {t} from '../i18n'
 
 export function describeIpcError(error: unknown, fallback: string): string {
     if (error instanceof IpcError) {
         switch (error.code) {
             case 'group_has_children':
-                return 'This group still has children. Move or delete them first.'
+                return t('errors.groupHasChildren')
             case 'own_group_already_exists':
-                return 'Another group is already marked as your own group.'
+                return t('errors.ownGroupAlreadyExists')
             case 'invalid_group_id':
-                return 'The chosen group no longer exists.'
+                return t('errors.invalidGroupId')
             case 'not_found':
-                return 'This record no longer exists. Refresh the list to see the current state.'
+                return t('errors.notFound')
             default:
                 return fallback
         }

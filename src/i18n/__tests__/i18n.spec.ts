@@ -57,4 +57,9 @@ describe('i18n', () => {
         setLocale('en')
         expect(t('common.save')).toBe('Save')
     })
+
+    it('falls back to a plain message when a count param has no plural variants', () => {
+        expect(t('children.showInactive', {count: 1})).toBe('Show inactive (1)')
+        expect(t('children.showInactive', {count: 3})).toBe('Show inactive (3)')
+    })
 })

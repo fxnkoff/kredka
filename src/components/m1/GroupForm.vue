@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {ref} from 'vue'
 import type {Group, GroupInput} from '../../api/groups'
+import {t} from '../../i18n'
 import UiButton from '../ui/UiButton.vue'
 import UiCheckbox from '../ui/UiCheckbox.vue'
 
@@ -21,7 +22,7 @@ const nameError = ref('')
 function submit(): void {
   nameError.value = ''
   if (name.value.trim() === '') {
-    nameError.value = 'Name is required.'
+    nameError.value = t('groups.form.nameRequired')
     return
   }
   const trimmedNote = note.value.trim()
@@ -36,10 +37,10 @@ function submit(): void {
 
 <template>
   <form class="form" novalidate @submit.prevent="submit">
-    <h3 class="form__title">{{ group ? 'Edit group' : 'New group' }}</h3>
+    <h3 class="form__title">{{ group ? t('groups.form.edit') : t('groups.form.new') }}</h3>
 
     <div class="form__field">
-      <label class="form__label" for="group-name">Name</label>
+      <label class="form__label" for="group-name">{{ t('groups.form.name') }}</label>
       <input
           id="group-name"
           v-model="name"
@@ -56,20 +57,20 @@ function submit(): void {
     </div>
 
     <div class="form__field">
-      <UiCheckbox v-model="isEnglish" label="English lessons in this group"/>
-      <UiCheckbox v-model="isOwn" label="My group"/>
+      <UiCheckbox v-model="isEnglish" :label="t('groups.form.englishLessons')"/>
+      <UiCheckbox v-model="isOwn" :label="t('groups.myGroup')"/>
     </div>
 
     <div class="form__field">
-      <label class="form__label" for="group-note">Note</label>
+      <label class="form__label" for="group-note">{{ t('common.note') }}</label>
       <textarea id="group-note" v-model="note" class="form__input form__input--area" rows="3"/>
     </div>
 
     <p v-if="error" class="form__error" role="alert">{{ error }}</p>
 
     <div class="cluster">
-      <UiButton :disabled="busy" @click="submit">Save</UiButton>
-      <UiButton variant="secondary" :disabled="busy" @click="emit('cancel')">Cancel</UiButton>
+      <UiButton :disabled="busy" @click="submit">{{ t('common.save') }}</UiButton>
+      <UiButton variant="secondary" :disabled="busy" @click="emit('cancel')">{{ t('common.cancel') }}</UiButton>
     </div>
   </form>
 </template>

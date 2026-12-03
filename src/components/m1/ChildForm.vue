@@ -2,6 +2,7 @@
 import {ref} from 'vue'
 import type {Child, ChildInput} from '../../api/children'
 import type {Group} from '../../api/groups'
+import {t} from '../../i18n'
 import UiButton from '../ui/UiButton.vue'
 import UiCheckbox from '../ui/UiCheckbox.vue'
 
@@ -34,8 +35,8 @@ function submit(): void {
   const group = groupId.value
 
   if (first === '' || group === null) {
-    firstNameError.value = first === '' ? 'First name is required.' : ''
-    groupError.value = group === null ? 'Group is required.' : ''
+    firstNameError.value = first === '' ? t('children.form.firstNameRequired') : ''
+    groupError.value = group === null ? t('children.form.groupRequired') : ''
     return
   }
 
@@ -54,11 +55,11 @@ function submit(): void {
 
 <template>
   <form class="form" novalidate @submit.prevent="submit">
-    <h3 class="form__title">{{ child ? 'Edit child' : 'New child' }}</h3>
+    <h3 class="form__title">{{ child ? t('children.form.edit') : t('children.form.new') }}</h3>
 
     <div class="form__row">
       <div class="form__field">
-        <label class="form__label" for="child-first-name">First name</label>
+        <label class="form__label" for="child-first-name">{{ t('children.form.firstName') }}</label>
         <input
             id="child-first-name"
             v-model="firstName"
@@ -75,13 +76,13 @@ function submit(): void {
       </div>
 
       <div class="form__field">
-        <label class="form__label" for="child-last-name">Last name</label>
+        <label class="form__label" for="child-last-name">{{ t('children.form.lastName') }}</label>
         <input id="child-last-name" v-model="lastName" class="form__input" type="text" autocomplete="off"/>
       </div>
     </div>
 
     <div class="form__field">
-      <label class="form__label" for="child-group">Group</label>
+      <label class="form__label" for="child-group">{{ t('children.form.group') }}</label>
       <select
           id="child-group"
           v-model="groupId"
@@ -96,19 +97,19 @@ function submit(): void {
     </div>
 
     <div class="form__field">
-      <UiCheckbox v-model="active" label="Child is active"/>
+      <UiCheckbox v-model="active" :label="t('children.form.active')"/>
     </div>
 
     <div class="form__field">
-      <label class="form__label" for="child-note">Note</label>
+      <label class="form__label" for="child-note">{{ t('common.note') }}</label>
       <textarea id="child-note" v-model="note" class="form__input form__input--area" rows="3"/>
     </div>
 
     <p v-if="error" class="form__error" role="alert">{{ error }}</p>
 
     <div class="cluster">
-      <UiButton :disabled="busy" @click="submit">Save</UiButton>
-      <UiButton variant="secondary" :disabled="busy" @click="emit('cancel')">Cancel</UiButton>
+      <UiButton :disabled="busy" @click="submit">{{ t('common.save') }}</UiButton>
+      <UiButton variant="secondary" :disabled="busy" @click="emit('cancel')">{{ t('common.cancel') }}</UiButton>
     </div>
   </form>
 </template>

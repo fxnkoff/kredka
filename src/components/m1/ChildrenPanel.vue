@@ -3,6 +3,7 @@ import {computed, onMounted, ref, shallowRef, watch} from 'vue'
 import {childCreate, childDelete, childList, childUpdate, type Child, type ChildInput} from '../../api/children'
 import {groupList, type Group} from '../../api/groups'
 import {describeIpcError} from '../../api/errors'
+import {t} from '../../i18n'
 import UiButton from '../ui/UiButton.vue'
 import UiCheckbox from '../ui/UiCheckbox.vue'
 import UiConfirmDialog from '../ui/UiConfirmDialog.vue'
@@ -56,7 +57,7 @@ async function load(): Promise<void> {
   try {
     children.value = await childList(props.selectedGroupId)
   } catch (error) {
-    loadError.value = describeIpcError(error, 'Could not load children. Try again.')
+    loadError.value = describeIpcError(error, t('children.loadError'))
   } finally {
     loading.value = false
   }
@@ -119,7 +120,7 @@ async function handleSave(input: ChildInput): Promise<void> {
     await load()
     emit('changed')
   } catch (error) {
-    formError.value = describeIpcError(error, 'Could not save the child. Try again.')
+    formError.value = describeIpcError(error, t('children.saveError'))
   } finally {
     busy.value = false
   }
@@ -140,7 +141,7 @@ async function handleToggleActive(child: Child): Promise<void> {
     await load()
     emit('changed')
   } catch (error) {
-    actionError.value = describeIpcError(error, 'Could not change the child. Try again.')
+    actionError.value = describeIpcError(error, t('children.toggleError'))
   } finally {
     busy.value = false
   }
@@ -161,7 +162,7 @@ async function confirmDelete(): Promise<void> {
     emit('changed')
   } catch (error) {
     pendingDelete.value = null
-    actionError.value = describeIpcError(error, 'Could not delete the child. Try again.')
+    actionError.value = describeIpcError(error, t('children.deleteError'))
   } finally {
     busy.value = false
   }
@@ -169,34 +170,35 @@ async function confirmDelete(): Promise<void> {
 </script>
 
 <template>
-  <section class="panel" aria-label="Children">
+  <section class="panel" :aria-label="t('children.panel')">
     <UiEmptyState
         v-if="selectedGroupId === null"
-        title="No group selected"
-        message="Choose a group from the list to see its children."
+        :title="t('children.noneSelectedTitle')"
+        :message="t('children.noneSelectedMessage')"
     />
 
     <template v-else>
       <header class="panel__header">
-        <h2 class="panel__title">{{ currentGroup ? `${currentGroup.name} · children` : 'Children' }}</h2>
-        <span class="panel__caption">{{ activeCount }} {{ activeCount === 1 ? 'child' : 'children' }}</span>
+        <h2 class="panel__title">
+          {{ currentGroup ? t('children.header', {name: currentGroup.name}) : t('children.headerFallback') }}</h2>
+        <span class="panel__caption">{{ t('children.count', {count: activeCount}) }}</span>
         <span class="panel__spacer"/>
         <UiCheckbox
             v-if="inactiveCount > 0"
             v-model="showInactive"
-            :label="`Show inactive (${inactiveCount})`"
+            :label="t('children.showInactive', {count: inactiveCount})"
         />
-        <UiButton v-if="!formVisible && children.length > 0" @click="openCreate">Add child</UiButton>
+        <UiButton v-if="!formVisible && children.length > 0" @click="openCreate">{{ t('children.add') }}</UiButton>
       </header>
 
       <p v-if="loadError" class="panel__error" role="alert">
         {{ loadError }}
-        <button type="button" class="panel__retry" @click="load">Try again</button>
+        <button type="button" class="panel__retry" @click="load">{{ t('common.tryAgain') }}</button>
       </p>
       <p v-else-if="actionError" class="panel__error" role="alert">{{ actionError }}</p>
 
       <div v-if="loading" class="stack" role="status">
-        <span class="visually-hidden">Loading children</span>
+        <span class="visually-hidden">{{ t('children.loading') }}</span>
         <UiSkeleton height="48px"/>
         <UiSkeleton height="48px"/>
         <UiSkeleton height="48px"/>
@@ -215,18 +217,18 @@ async function confirmDelete(): Promise<void> {
 
       <UiEmptyState
           v-else-if="children.length === 0"
-          title="No children yet"
-          message="Add the first child to this group."
+          :title="t('children.emptyTitle')"
+          :message="t('children.emptyMessage')"
       >
-        <UiButton @click="openCreate">Add child</UiButton>
+        <UiButton @click="openCreate">{{ t('children.add') }}</UiButton>
       </UiEmptyState>
 
       <UiEmptyState
           v-else-if="visible.length === 0"
-          title="No active children"
-          message="This group has only inactive children."
+          :title="t('children.inactiveOnlyTitle')"
+          :message="t('children.inactiveOnlyMessage')"
       >
-        <UiButton variant="secondary" @click="showInactive = true">Show inactive</UiButton>
+        <UiButton variant="secondary" @click="showInactive = true">{{ t('children.showInactiveShort') }}</UiButton>
       </UiEmptyState>
 
       <ul v-else class="panel__list" role="list">
@@ -243,8 +245,8 @@ async function confirmDelete(): Promise<void> {
 
     <UiConfirmDialog
         :open="pendingDelete !== null"
-        title="Delete child"
-        :message="`Delete '${pendingDelete ? displayName(pendingDelete) : ''}'? This cannot be undone.`"
+        :title="t('children.delete')"
+        :message="pendingDelete ? t('children.deleteMessage', {name: displayName(pendingDelete)}) : ''"
         :busy="busy"
         @confirm="confirmDelete"
         @cancel="pendingDelete = null"

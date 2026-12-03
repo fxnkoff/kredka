@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {computed} from 'vue'
+import {t} from '../../i18n'
 import UiIcon from '../ui/UiIcon.vue'
 
 interface RailItem {
@@ -8,19 +10,19 @@ interface RailItem {
   enabled: boolean
 }
 
-const items: RailItem[] = [
-  {label: 'Groups', icon: 'groups', active: true, enabled: true},
-  {label: 'Planner', icon: 'planner', active: false, enabled: false},
-  {label: 'Ideas', icon: 'ideas', active: false, enabled: false},
-  {label: 'Notes', icon: 'notes', active: false, enabled: false},
-  {label: 'Observations', icon: 'observations', active: false, enabled: false},
-  {label: 'Library', icon: 'library', active: false, enabled: false},
-  {label: 'Settings', icon: 'settings', active: false, enabled: false},
-]
+const items = computed<RailItem[]>(() => [
+  {label: t('shell.groups'), icon: 'groups', active: true, enabled: true},
+  {label: t('shell.planner'), icon: 'planner', active: false, enabled: false},
+  {label: t('shell.ideas'), icon: 'ideas', active: false, enabled: false},
+  {label: t('shell.notes'), icon: 'notes', active: false, enabled: false},
+  {label: t('shell.observations'), icon: 'observations', active: false, enabled: false},
+  {label: t('shell.library'), icon: 'library', active: false, enabled: false},
+  {label: t('shell.settings'), icon: 'settings', active: false, enabled: false},
+])
 </script>
 
 <template>
-  <nav class="rail" aria-label="Main navigation">
+  <nav class="rail" :aria-label="t('shell.navigation')">
     <ul class="rail__list" role="list">
       <li v-for="item in items" :key="item.icon">
         <button
@@ -32,7 +34,7 @@ const items: RailItem[] = [
         >
           <UiIcon :name="item.icon"/>
           <span class="rail__label">{{ item.label }}</span>
-          <span v-if="!item.enabled" class="visually-hidden">(coming soon)</span>
+          <span v-if="!item.enabled" class="visually-hidden">{{ t('common.comingSoon') }}</span>
         </button>
       </li>
     </ul>

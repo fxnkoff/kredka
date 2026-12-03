@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type {Group} from '../../api/groups'
+import {t} from '../../i18n'
 import UiBadge from '../ui/UiBadge.vue'
 import UiIcon from '../ui/UiIcon.vue'
 
@@ -20,21 +21,21 @@ const emit = defineEmits<{
               @click="emit('select', group.id)">
         <span class="row__name-line">
           <span class="row__name" :title="group.name">{{ group.name }}</span>
-          <UiBadge v-if="group.is_own" tone="primary">My group</UiBadge>
-          <UiBadge v-if="group.is_english" tone="muted">English</UiBadge>
+          <UiBadge v-if="group.is_own" tone="primary">{{ t('groups.myGroup') }}</UiBadge>
+          <UiBadge v-if="group.is_english" tone="muted">{{ t('groups.english') }}</UiBadge>
         </span>
         <span class="row__count">{{ countLabel }}</span>
         <span v-if="group.note" class="row__note">{{ group.note }}</span>
       </button>
       <span class="row__actions">
-        <button type="button" class="row__icon-button" aria-label="Edit group" @click="emit('edit', group)">
+        <button type="button" class="row__icon-button" :aria-label="t('groups.edit')" @click="emit('edit', group)">
           <UiIcon name="pencil"/>
         </button>
         <button
             v-if="!group.is_own"
             type="button"
             class="row__icon-button"
-            aria-label="Set as my group"
+            :aria-label="t('groups.markOwn')"
             @click="emit('mark-own', group)"
         >
           <UiIcon name="star"/>
@@ -42,7 +43,7 @@ const emit = defineEmits<{
         <button
             type="button"
             class="row__icon-button row__icon-button--danger"
-            aria-label="Delete group"
+            :aria-label="t('groups.delete')"
             @click="emit('delete', group)"
         >
           <UiIcon name="trash"/>

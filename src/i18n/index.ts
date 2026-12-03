@@ -51,7 +51,7 @@ function lookupPlural(key: string, count: number): string {
         ?? dictionaries[locale.value][`${key}.other`]
         ?? dictionaries.en[`${key}.${category}`]
         ?? dictionaries.en[`${key}.other`]
-        ?? key
+        ?? lookup(key)
     )
 }
 

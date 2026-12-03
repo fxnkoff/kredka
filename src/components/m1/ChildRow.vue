@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type {Child} from '../../api/children'
+import {t} from '../../i18n'
 import UiBadge from '../ui/UiBadge.vue'
 import UiIcon from '../ui/UiIcon.vue'
 
@@ -24,25 +25,26 @@ function displayName(child: Child): string {
             class="row__checkbox"
             type="checkbox"
             :checked="child.active"
-            :aria-label="`${displayName(child)} active`"
+            :aria-label="t('children.activeToggle', {name: displayName(child)})"
             @change="emit('toggle-active', child)"
         />
         <span class="row__text">
                     <span class="row__name-line">
                         <span class="row__name">{{ displayName(child) }}</span>
-                        <UiBadge v-if="!child.active" tone="danger">Inactive</UiBadge>
+                        <UiBadge v-if="!child.active" tone="danger">{{ t('children.inactive') }}</UiBadge>
                     </span>
                     <span v-if="child.note" class="row__note">{{ child.note }}</span>
                 </span>
       </label>
       <span class="row__actions">
-                <button type="button" class="row__icon-button" aria-label="Edit child" @click="emit('edit', child)">
+                <button type="button" class="row__icon-button" :aria-label="t('children.edit')"
+                        @click="emit('edit', child)">
                     <UiIcon name="pencil"/>
                 </button>
                 <button
                     type="button"
                     class="row__icon-button row__icon-button--danger"
-                    aria-label="Delete child"
+                    :aria-label="t('children.delete')"
                     @click="emit('delete', child)"
                 >
                     <UiIcon name="trash"/>
