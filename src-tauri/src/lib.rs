@@ -14,10 +14,26 @@ pub struct AppState {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+
+    // WebdriverIO execute/mocking plugin for E2E tests. Compiled in every
+    // build so its capability manifest resolves, but registered only in
+    // debug builds: release binaries expose no test surface.
+    #[cfg(debug_assertions)]
+    let builder = builder.plugin(tauri_plugin_wdio::init());
+
+    builder
         .setup(|app| {
+            // Debug builds honor KREDKA_TEST_DATA_DIR so E2E runs against an
+            // isolated throwaway database instead of the real one.
+            #[cfg(debug_assertions)]
+            let dir = match std::env::var_os("KREDKA_TEST_DATA_DIR") {
+                Some(dir) => std::path::PathBuf::from(dir),
+                None => app.path().app_data_dir()?,
+            };
+            #[cfg(not(debug_assertions))]
             let dir = app.path().app_data_dir()?;
+
             std::fs::create_dir_all(&dir)?;
             let conn = db::open(&dir.join("kredka.sqlite"))?;
             app.manage(AppState {
