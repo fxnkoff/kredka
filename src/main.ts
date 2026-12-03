@@ -6,7 +6,7 @@ import '@fontsource-variable/inter'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/primitives.css'
-import {createApp} from "vue";
+import { createApp } from "vue";
 import App from "./App.vue";
 
 createApp(App).mount("#app");
