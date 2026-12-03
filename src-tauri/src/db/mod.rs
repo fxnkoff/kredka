@@ -43,7 +43,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn opens_with_wal_normal_synchronous_and_schema_v1() {
+    fn opens_with_wal_normal_synchronous_and_schema_v2() {
         let path = std::env::temp_dir().join(format!("kredka-test-{}.sqlite", std::process::id()));
         let conn = open(&path).unwrap();
 
@@ -67,7 +67,7 @@ mod tests {
             .unwrap();
         assert_eq!(foreign_keys, 1);
 
-        assert_eq!(schema_version(&conn).unwrap(), 1);
+        assert_eq!(schema_version(&conn).unwrap(), 2);
 
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));

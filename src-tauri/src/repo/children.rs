@@ -1,10 +1,10 @@
 //! Persistence for children: handwritten SQL over rusqlite.
 
-use super::map_not_found;
+use super::{ensure_group_exists, map_not_found};
 use crate::domain::{Child, ChildInput};
 use crate::error::{Error, Result};
 use crate::time_util;
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, Row, params};
 
 const CHILD_COLUMNS: &str =
     "id, group_id, first_name, last_name, active, note, created_at, updated_at";
@@ -96,18 +96,6 @@ pub fn delete(conn: &Connection, id: i64) -> Result<()> {
     let changed = conn.execute("DELETE FROM children WHERE id = ?1", [id])?;
     if changed == 0 {
         return Err(Error::NotFound);
-    }
-    Ok(())
-}
-
-fn ensure_group_exists(conn: &Connection, group_id: i64) -> Result<()> {
-    let exists: Option<i64> = conn
-        .query_row("SELECT id FROM groups WHERE id = ?1", [group_id], |row| {
-            row.get(0)
-        })
-        .optional()?;
-    if exists.is_none() {
-        return Err(Error::InvalidGroupId(group_id));
     }
     Ok(())
 }

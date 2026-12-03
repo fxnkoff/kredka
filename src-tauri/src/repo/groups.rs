@@ -4,7 +4,7 @@ use super::map_not_found;
 use crate::domain::{Group, GroupInput};
 use crate::error::{Error, Result};
 use crate::time_util;
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{params, Connection, OptionalExtension, Row};
 
 const GROUP_COLUMNS: &str = "id, name, is_english, is_own, note, created_at, updated_at";
 
@@ -78,8 +78,8 @@ pub fn update(conn: &Connection, id: i64, input: &GroupInput) -> Result<Group> {
     get(conn, id)
 }
 
-/// Deletes a group. A group that still has children cannot be deleted;
-/// move or delete the children first.
+/// Deletes a group. A group that still has children, planned events or
+/// day notes cannot be deleted; remove those first.
 pub fn delete(conn: &Connection, id: i64) -> Result<()> {
     let children: i64 = conn.query_row(
         "SELECT COUNT(*) FROM children WHERE group_id = ?1",
@@ -88,6 +88,22 @@ pub fn delete(conn: &Connection, id: i64) -> Result<()> {
     )?;
     if children > 0 {
         return Err(Error::GroupHasChildren(id));
+    }
+    let events: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM events WHERE group_id = ?1",
+        [id],
+        |row| row.get(0),
+    )?;
+    if events > 0 {
+        return Err(Error::GroupHasEvents(id));
+    }
+    let notes: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM day_notes WHERE group_id = ?1",
+        [id],
+        |row| row.get(0),
+    )?;
+    if notes > 0 {
+        return Err(Error::GroupHasDayNotes(id));
     }
     let changed = conn.execute("DELETE FROM groups WHERE id = ?1", [id])?;
     if changed == 0 {
@@ -130,8 +146,8 @@ fn ensure_no_other_own_group(conn: &Connection, except_id: Option<i64>) -> Resul
 mod tests {
     use super::*;
     use crate::db;
-    use crate::domain::ChildInput;
-    use crate::repo::children;
+    use crate::domain::{ChildInput, DayNoteInput, DayNoteScope, EventInput, EventKind};
+    use crate::repo::{children, day_notes, events};
 
     fn group(name: &str) -> GroupInput {
         GroupInput {
@@ -250,5 +266,49 @@ mod tests {
         let created = create(&conn, &group("Kredki")).unwrap();
         delete(&conn, created.id).unwrap();
         assert!(matches!(delete(&conn, created.id), Err(Error::NotFound)));
+    }
+
+    #[test]
+    fn delete_group_with_events_is_blocked() {
+        let conn = db::open_test();
+        let created = create(&conn, &group("Kredki")).unwrap();
+        events::create(
+            &conn,
+            &EventInput {
+                group_id: created.id,
+                kind: EventKind::Lesson,
+                title: None,
+                date_start: "2026-12-07".to_string(),
+                time_start: None,
+                time_end: None,
+                is_english: false,
+                note: None,
+            },
+        )
+        .unwrap();
+        assert!(matches!(
+            delete(&conn, created.id),
+            Err(Error::GroupHasEvents(_))
+        ));
+    }
+
+    #[test]
+    fn delete_group_with_day_notes_is_blocked() {
+        let conn = db::open_test();
+        let created = create(&conn, &group("Kredki")).unwrap();
+        day_notes::set(
+            &conn,
+            &DayNoteInput {
+                group_id: created.id,
+                date: "2026-12-07".to_string(),
+                scope: DayNoteScope::Theme,
+                content: Some("Zima".to_string()),
+            },
+        )
+        .unwrap();
+        assert!(matches!(
+            delete(&conn, created.id),
+            Err(Error::GroupHasDayNotes(_))
+        ));
     }
 }
