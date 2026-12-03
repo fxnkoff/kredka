@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {ref, watch} from 'vue'
+import {t} from '../../i18n'
 import UiButton from './UiButton.vue'
 
 const props = withDefaults(
@@ -11,7 +12,7 @@ const props = withDefaults(
       cancelLabel?: string
       busy?: boolean
     }>(),
-    {confirmLabel: 'Delete', cancelLabel: 'Cancel', busy: false},
+    {busy: false},
 )
 
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
@@ -45,10 +46,10 @@ watch(
     <p id="dialog-message" class="dialog__message">{{ message }}</p>
     <div class="dialog__actions">
       <UiButton variant="secondary" :disabled="busy" autofocus @click="emit('cancel')">
-        {{ cancelLabel }}
+        {{ cancelLabel ?? t('common.cancel') }}
       </UiButton>
       <UiButton variant="danger" :disabled="busy" @click="emit('confirm')">
-        {{ confirmLabel }}
+        {{ confirmLabel ?? t('common.delete') }}
       </UiButton>
     </div>
   </dialog>

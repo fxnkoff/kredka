@@ -11,6 +11,7 @@ import {
 } from '../../api/groups'
 import {childList, type Child} from '../../api/children'
 import {describeIpcError} from '../../api/errors'
+import {t} from '../../i18n'
 import UiButton from '../ui/UiButton.vue'
 import UiConfirmDialog from '../ui/UiConfirmDialog.vue'
 import UiEmptyState from '../ui/UiEmptyState.vue'
@@ -60,9 +61,9 @@ function countLabel(group: Group): string {
   const active = entry?.active ?? 0
   const total = entry?.total ?? 0
   if (total === active) {
-    return `${active} ${active === 1 ? 'child' : 'children'}`
+    return t('groups.count', {count: active})
   }
-  return `${active} of ${total} children`
+  return t('groups.countOf', {count: total, active, total})
 }
 
 async function load(): Promise<void> {
@@ -74,7 +75,7 @@ async function load(): Promise<void> {
     counts.value = countByGroup(allChildren)
     if (selectedId.value === null) selectDefault()
   } catch (error) {
-    loadError.value = describeIpcError(error, 'Could not load groups. Try again.')
+    loadError.value = describeIpcError(error, t('groups.loadError'))
   } finally {
     loading.value = false
   }
@@ -132,7 +133,7 @@ async function handleSave(input: GroupInput): Promise<void> {
     }
     closeForm()
   } catch (error) {
-    formError.value = describeIpcError(error, 'Could not save the group. Try again.')
+    formError.value = describeIpcError(error, t('groups.saveError'))
   } finally {
     busy.value = false
   }
@@ -153,7 +154,7 @@ async function confirmDelete(): Promise<void> {
     if (selectedId.value === group.id) selectDefault()
   } catch (error) {
     pendingDelete.value = null
-    actionError.value = describeIpcError(error, 'Could not delete the group. Try again.')
+    actionError.value = describeIpcError(error, t('groups.deleteError'))
   } finally {
     busy.value = false
   }
@@ -168,7 +169,7 @@ async function handleMarkOwn(group: Group): Promise<void> {
     await load()
     selectedId.value = group.id
   } catch (error) {
-    actionError.value = describeIpcError(error, 'Could not change your group. Try again.')
+    actionError.value = describeIpcError(error, t('groups.markOwnError'))
   } finally {
     busy.value = false
   }
@@ -180,20 +181,20 @@ defineExpose({refreshCounts})
 </script>
 
 <template>
-  <section class="panel" aria-label="Groups">
+  <section class="panel" :aria-label="t('groups.panel')">
     <header class="panel__header">
-      <h2 class="panel__title">Groups</h2>
-      <UiButton v-if="!formVisible && groups.length > 0" @click="openCreate">Add group</UiButton>
+      <h2 class="panel__title">{{ t('groups.panel') }}</h2>
+      <UiButton v-if="!formVisible && groups.length > 0" @click="openCreate">{{ t('groups.add') }}</UiButton>
     </header>
 
     <p v-if="loadError" class="panel__error" role="alert">
       {{ loadError }}
-      <button type="button" class="panel__retry" @click="load">Try again</button>
+      <button type="button" class="panel__retry" @click="load">{{ t('common.tryAgain') }}</button>
     </p>
     <p v-else-if="actionError" class="panel__error" role="alert">{{ actionError }}</p>
 
     <div v-if="loading" class="stack" role="status">
-      <span class="visually-hidden">Loading groups</span>
+      <span class="visually-hidden">{{ t('groups.loading') }}</span>
       <UiSkeleton height="48px"/>
       <UiSkeleton height="48px"/>
       <UiSkeleton height="48px"/>
@@ -208,9 +209,10 @@ defineExpose({refreshCounts})
         @cancel="closeForm"
     />
 
-    <UiEmptyState v-else-if="groups.length === 0" title="No groups yet"
-                  message="Add your first preschool group to start.">
-      <UiButton @click="openCreate">Add group</UiButton>
+    <UiEmptyState v-else-if="groups.length === 0"
+                  :title="t('groups.emptyTitle')"
+                  :message="t('groups.emptyMessage')">
+      <UiButton @click="openCreate">{{ t('groups.add') }}</UiButton>
     </UiEmptyState>
 
     <ul v-else class="panel__list" role="list">
@@ -229,8 +231,8 @@ defineExpose({refreshCounts})
 
     <UiConfirmDialog
         :open="pendingDelete !== null"
-        title="Delete group"
-        :message="`Delete '${pendingDelete?.name}'? This cannot be undone.`"
+        :title="t('groups.delete')"
+        :message="pendingDelete ? t('groups.deleteMessage', {name: pendingDelete.name}) : ''"
         :busy="busy"
         @confirm="confirmDelete"
         @cancel="pendingDelete = null"
