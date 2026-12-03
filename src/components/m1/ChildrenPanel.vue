@@ -5,6 +5,7 @@ import {groupList, type Group} from '../../api/groups'
 import {describeIpcError} from '../../api/errors'
 import UiButton from '../ui/UiButton.vue'
 import UiCheckbox from '../ui/UiCheckbox.vue'
+import UiConfirmDialog from '../ui/UiConfirmDialog.vue'
 import UiEmptyState from '../ui/UiEmptyState.vue'
 import UiSkeleton from '../ui/UiSkeleton.vue'
 import ChildForm from './ChildForm.vue'
@@ -24,6 +25,7 @@ const formMode = ref<'closed' | 'create' | 'edit'>('closed')
 const editing = ref<Child | null>(null)
 const formError = ref('')
 const busy = ref(false)
+const pendingDelete = ref<Child | null>(null)
 
 const currentGroup = computed(() => groups.value.find((group) => group.id === props.selectedGroupId) ?? null)
 const activeChildren = computed(() => children.value.filter((child) => child.active))
@@ -138,14 +140,23 @@ async function handleToggleActive(child: Child): Promise<void> {
   }
 }
 
-async function handleDelete(child: Child): Promise<void> {
-  // TODO: replace with an accessible custom dialog (Inclusive Components, Modal Dialogs)
-  if (!window.confirm(`Delete "${displayName(child)}"?`)) return
+function handleDelete(child: Child): void {
+  pendingDelete.value = child
+}
+
+async function confirmDelete(): Promise<void> {
+  const target = pendingDelete.value
+  if (!target || busy.value) return
+  busy.value = true
   try {
-    await childDelete(child.id)
+    await childDelete(target.id)
+    pendingDelete.value = null
     await load()
   } catch (error) {
+    pendingDelete.value = null
     actionError.value = describeIpcError(error, 'Could not delete the child. Try again.')
+  } finally {
+    busy.value = false
   }
 }
 </script>
@@ -222,6 +233,15 @@ async function handleDelete(child: Child): Promise<void> {
         />
       </ul>
     </template>
+
+    <UiConfirmDialog
+        :open="pendingDelete !== null"
+        title="Delete child"
+        :message="`Delete '${pendingDelete ? displayName(pendingDelete) : ''}'? This cannot be undone.`"
+        :busy="busy"
+        @confirm="confirmDelete"
+        @cancel="pendingDelete = null"
+    />
   </section>
 </template>
 

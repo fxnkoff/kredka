@@ -3,12 +3,13 @@ import {flushPromises, mount} from '@vue/test-utils'
 import ChildrenPanel from '../ChildrenPanel.vue'
 
 const childListMock = vi.hoisted(() => vi.fn())
+const childDeleteMock = vi.hoisted(() => vi.fn())
 const groupListMock = vi.hoisted(() => vi.fn())
 vi.mock('../../../api/children', () => ({
     childList: childListMock,
     childCreate: vi.fn(),
     childUpdate: vi.fn(),
-    childDelete: vi.fn(),
+    childDelete: childDeleteMock,
 }))
 vi.mock('../../../api/groups', () => ({
     groupList: groupListMock,
@@ -29,6 +30,7 @@ function child(id: number, firstName: string, active = true) {
 
 beforeEach(() => {
     childListMock.mockReset()
+    childDeleteMock.mockReset()
     groupListMock.mockResolvedValue([
         {
             id: 1,
@@ -84,5 +86,20 @@ describe('ChildrenPanel', () => {
 
         expect(wrapper.text()).toContain('No active children')
         expect(wrapper.text()).toContain('Show inactive')
+    })
+
+    it('deletes a child after confirming in the dialog', async () => {
+        childListMock.mockResolvedValue([child(1, 'Jan')])
+        const wrapper = mount(ChildrenPanel, {props: {selectedGroupId: 1}})
+        await flushPromises()
+
+        await wrapper.find('[aria-label="Delete child"]').trigger('click')
+        expect(wrapper.find('#dialog-message').text()).toContain('Jan')
+
+        await wrapper.findAll('button').find((button) => button.text() === 'Delete')!.trigger('click')
+        await flushPromises()
+
+        expect(childDeleteMock).toHaveBeenCalledWith(1)
+        expect(childListMock).toHaveBeenCalledTimes(2)
     })
 })
