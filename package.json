@@ -11,7 +11,7 @@
     "typecheck": "vue-tsc --noEmit && tsc -p e2e/tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:e2e": "pnpm tauri build --debug --no-bundle && KREDKA_TEST_DATA_DIR=$(mktemp -d) wdio run wdio.conf.ts"
+    "test:e2e": "pnpm tauri build --debug --no-bundle --config src-tauri/tauri.e2e.conf.json && KREDKA_TEST_DATA_DIR=$(mktemp -d) wdio run wdio.conf.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
