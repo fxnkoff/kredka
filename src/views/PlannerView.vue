@@ -222,7 +222,13 @@ watch(weekStart, () => void loadWeek())
     <header class="planner__header">
       <h1 class="planner__title">{{ t('planner.panel') }}</h1>
       <div class="planner__nav">
-        <button type="button" class="planner__nav-button" :aria-label="t('planner.prevWeek')" @click="shiftWeek(-7)">‹
+        <button
+            type="button"
+            class="planner__nav-button"
+            :aria-label="t('planner.prevWeek')"
+            @click="shiftWeek(-7)"
+        >
+          ‹
         </button>
         <button
             type="button"
@@ -233,7 +239,13 @@ watch(weekStart, () => void loadWeek())
         >
           {{ t('planner.today') }}
         </button>
-        <button type="button" class="planner__nav-button" :aria-label="t('planner.nextWeek')" @click="shiftWeek(7)">›
+        <button
+            type="button"
+            class="planner__nav-button"
+            :aria-label="t('planner.nextWeek')"
+            @click="shiftWeek(7)"
+        >
+          ›
         </button>
       </div>
     </header>
@@ -289,9 +301,9 @@ watch(weekStart, () => void loadWeek())
             <button type="button" class="planner__entry" @click="openEdit(event)">
               <span class="planner__entry-group">{{ groupName(event.group_id) }}</span>
               <span class="planner__entry-title">{{ entryTitle(event) }}</span>
-              <span v-if="event.time_start !== null" class="planner__entry-time">{{
-                  event.time_start
-                }}–{{ event.time_end }}</span>
+              <span v-if="event.time_start !== null" class="planner__entry-time">
+                {{ event.time_start }}–{{ event.time_end }}
+              </span>
               <span v-if="event.is_english" class="planner__entry-badge">{{ t('planner.englishBadge') }}</span>
               <span v-if="event.note !== null" class="planner__entry-note">{{ event.note }}</span>
             </button>
