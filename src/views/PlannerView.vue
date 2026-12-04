@@ -49,6 +49,10 @@ const rangeLabel = computed(() =>
     }),
 )
 
+// Whether the displayed week is the current one; drives the Today
+// button's pressed state.
+const isCurrentWeek = computed(() => toIsoDate(startOfWeek(new Date())) === toIsoDate(weekStart.value))
+
 // A note slot draft is keyed as "date|scope".
 function noteKey(date: string, scope: DayNoteScope): string {
   return `${date}|${scope}`
@@ -184,12 +188,12 @@ function formatDay(date: Date): string {
   return new Intl.DateTimeFormat(locale.value, {day: 'numeric', month: 'long'}).format(date)
 }
 
-function formatWeekday(date: Date): string {
-  return new Intl.DateTimeFormat(locale.value, {weekday: 'short'}).format(date)
+function formatDayMonth(date: Date): string {
+  return new Intl.DateTimeFormat(locale.value, {day: 'numeric', month: 'long'}).format(date)
 }
 
-function formatDayNumber(date: Date): string {
-  return new Intl.DateTimeFormat(locale.value, {day: 'numeric'}).format(date)
+function formatWeekday(date: Date): string {
+  return new Intl.DateTimeFormat(locale.value, {weekday: 'long'}).format(date)
 }
 
 onMounted(loadGroups)
@@ -203,7 +207,14 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
       <div class="planner__nav">
         <button type="button" class="planner__nav-button" :aria-label="t('planner.prevWeek')" @click="shiftWeek(-7)">‹
         </button>
-        <button type="button" class="planner__nav-button" @click="goToday">{{ t('planner.today') }}</button>
+        <button
+            type="button"
+            class="planner__nav-button"
+            :class="{ 'planner__nav-button--active': isCurrentWeek }"
+            :aria-pressed="isCurrentWeek"
+            @click="goToday"
+        >{{ t('planner.today') }}
+        </button>
         <button type="button" class="planner__nav-button" :aria-label="t('planner.nextWeek')" @click="shiftWeek(7)">›
         </button>
       </div>
@@ -244,7 +255,10 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
           class="planner__day"
           :class="{ 'planner__day--today': toIsoDate(day) === today }"
       >
-        <h2 class="planner__day-title">{{ formatWeekday(day) }} {{ formatDayNumber(day) }}</h2>
+        <h2 class="planner__day-title">
+          <span class="planner__day-date">{{ formatDayMonth(day) }}</span>
+          <span class="planner__day-weekday">{{ formatWeekday(day) }}</span>
+        </h2>
 
         <label class="planner__note">
           <span class="planner__note-label">{{ t('planner.themeLabel') }}</span>
@@ -288,6 +302,12 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
 </template>
 
 <style scoped>
+.planner {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+
 .planner__header {
   display: flex;
   align-items: center;
@@ -323,6 +343,12 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
 .planner__nav-button:focus-visible {
   box-shadow: var(--focus-ring);
   outline: none;
+}
+
+.planner__nav-button--active {
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  cursor: default;
 }
 
 .planner__meta {
@@ -382,6 +408,7 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
 }
 
 .planner__grid {
+  flex: 1;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-2);
@@ -406,12 +433,26 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
 }
 
 .planner__day-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   margin: 0;
-  font-size: var(--font-size-body-small);
+}
+
+.planner__day-date {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  line-height: var(--line-height-body);
+}
+
+.planner__day-weekday {
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
   color: var(--color-text-secondary);
 }
 
-.planner__day--today .planner__day-title {
+.planner__day--today .planner__day-date,
+.planner__day--today .planner__day-weekday {
   color: inherit;
 }
 
