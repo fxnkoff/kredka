@@ -19,6 +19,7 @@ const groupsPanel = ref<InstanceType<typeof GroupsPanel> | null>(null)
   --sidebar-basis: 24rem;
   --sidebar-min: 30rem;
   --sidebar-gap: var(--space-3);
+  min-block-size: 100%;
 }
 
 @container (max-width: 45rem) {
