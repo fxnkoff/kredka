@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {mount} from '@vue/test-utils'
 import ChildForm from '../ChildForm.vue'
+import type {Child} from '../../../api/children'
 import type {Group} from '../../../api/groups'
 
 const groups: Group[] = [
@@ -24,6 +25,17 @@ const groups: Group[] = [
     },
 ]
 
+const child: Child = {
+    id: 5,
+    group_id: 1,
+    first_name: 'Ola',
+    last_name: null,
+    active: true,
+    note: null,
+    created_at: '2026-12-02T10:00:00Z',
+    updated_at: '2026-12-02T10:00:00Z',
+}
+
 describe('ChildForm', () => {
     it('renders create mode with the active checkbox checked by default', () => {
         const wrapper = mount(ChildForm, {props: {groups}})
@@ -41,10 +53,11 @@ describe('ChildForm', () => {
         expect(wrapper.emitted('save')).toBeUndefined()
     })
 
-    it('preselects the initial group and emits nulls for blank optional fields', async () => {
+    it('shows the context group as read-only text instead of a select in create mode', async () => {
         const wrapper = mount(ChildForm, {props: {groups, initialGroupId: 2}})
 
-        expect((wrapper.find('#child-group').element as HTMLSelectElement).value).toBe('2')
+        expect(wrapper.find('#child-group').exists()).toBe(false)
+        expect(wrapper.text()).toContain('Pastele')
 
         await wrapper.find('#child-first-name').setValue('  Jan  ')
         await wrapper.find('#child-last-name').setValue('   ')
@@ -56,15 +69,18 @@ describe('ChildForm', () => {
         ])
     })
 
-    it('trims the last name before saving', async () => {
-        const wrapper = mount(ChildForm, {props: {groups, initialGroupId: 2}})
+    it('prefills edit mode from the child and keeps the group selectable', async () => {
+        const wrapper = mount(ChildForm, {props: {groups, child}})
 
-        await wrapper.find('#child-first-name').setValue('Ola')
+        expect(wrapper.find('h3').text()).toBe('Edit child')
+        expect((wrapper.find('#child-first-name').element as HTMLInputElement).value).toBe('Ola')
+        expect((wrapper.find('#child-group').element as HTMLSelectElement).value).toBe('1')
+
         await wrapper.find('#child-last-name').setValue('  Kowalska  ')
         await wrapper.find('form').trigger('submit.prevent')
 
         expect(wrapper.emitted('save')).toEqual([
-            [{group_id: 2, first_name: 'Ola', last_name: 'Kowalska', active: true, note: null}],
+            [{group_id: 1, first_name: 'Ola', last_name: 'Kowalska', active: true, note: null}],
         ])
     })
 })

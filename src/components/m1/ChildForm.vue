@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {ref} from 'vue'
+import {computed, ref} from 'vue'
 import type {Child, ChildInput} from '../../api/children'
 import type {Group} from '../../api/groups'
 import {t} from '../../i18n'
@@ -26,6 +26,14 @@ const active = ref(props.child?.active ?? true)
 const note = ref(props.child?.note ?? '')
 const firstNameError = ref('')
 const groupError = ref('')
+
+// Create always comes from a group context (the children panel is scoped
+// to one group), so the select is noise there; show read-only text instead.
+// Edit keeps the select so a child can move between groups.
+const groupLocked = computed(() => props.child === null && props.initialGroupId !== null)
+const contextGroupName = computed(
+    () => props.groups.find((group) => group.id === groupId.value)?.name ?? '',
+)
 
 function submit(): void {
   firstNameError.value = ''
@@ -82,18 +90,24 @@ function submit(): void {
     </div>
 
     <div class="form__field">
-      <label class="form__label" for="child-group">{{ t('children.form.group') }}</label>
-      <select
-          id="child-group"
-          v-model="groupId"
-          class="form__input"
-          :class="{ 'form__input--invalid': groupError }"
-          :aria-invalid="groupError ? 'true' : undefined"
-          :aria-describedby="groupError ? 'child-group-error' : undefined"
-      >
-        <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.name }}</option>
-      </select>
-      <p v-if="groupError" id="child-group-error" class="form__error" role="alert">{{ groupError }}</p>
+      <template v-if="groupLocked">
+        <span class="form__label">{{ t('children.form.group') }}</span>
+        <p class="form__static">{{ contextGroupName }}</p>
+      </template>
+      <template v-else>
+        <label class="form__label" for="child-group">{{ t('children.form.group') }}</label>
+        <select
+            id="child-group"
+            v-model="groupId"
+            class="form__input"
+            :class="{ 'form__input--invalid': groupError }"
+            :aria-invalid="groupError ? 'true' : undefined"
+            :aria-describedby="groupError ? 'child-group-error' : undefined"
+        >
+          <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.name }}</option>
+        </select>
+        <p v-if="groupError" id="child-group-error" class="form__error" role="alert">{{ groupError }}</p>
+      </template>
     </div>
 
     <div class="form__field">
@@ -166,6 +180,19 @@ function submit(): void {
 
 .form__input--invalid {
   border-color: var(--color-danger);
+}
+
+.form__static {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  block-size: var(--input-height);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-body-small);
 }
 
 .form__error {
