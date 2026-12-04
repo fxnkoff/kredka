@@ -3,71 +3,55 @@ import {computed, onMounted, ref, shallowRef, watch} from 'vue'
 import {describeIpcError} from '../api/errors'
 import {groupList, type Group} from '../api/groups'
 import {
-  dayNoteList,
-  dayNoteSet,
   eventCreate,
   eventDelete,
   eventList,
   eventUpdate,
-  type DayNote,
-  type DayNoteScope,
   type Event,
   type EventInput,
   type EventKind,
 } from '../api/planner'
 import {locale, t, type MessageKey} from '../i18n'
 import EventFormDialog from '../components/planner/EventFormDialog.vue'
+import {addDays, startOfWeek, toIsoDate} from '../components/planner/dates'
 import UiEmptyState from '../components/ui/UiEmptyState.vue'
 import UiIcon from '../components/ui/UiIcon.vue'
 import UiSkeleton from '../components/ui/UiSkeleton.vue'
-import {addDays, startOfWeek, toIsoDate} from '../components/planner/dates'
 
 // Preschool weeks run Monday to Friday (decision M2.2 B).
 const DAYS_IN_WEEK = 5
 
 const groups = shallowRef<Group[]>([])
-const selectedGroupId = ref<number | null>(null)
 
 const weekStart = ref(startOfWeek(new Date()))
 const today = toIsoDate(new Date())
 
 const events = shallowRef<Event[]>([])
-// Server state: the fallback a failed save reverts to.
-const notes = shallowRef<DayNote[]>([])
-// Drafts are the single source of truth for what the textareas show.
-const noteDrafts = ref<Record<string, string>>({})
 
 const loading = ref(false)
 const loadError = ref<string | null>(null)
-const noteError = ref<string | null>(null)
-// Guards against out-of-order responses when the week or group
-// changes while a request is still in flight.
+// Guards against out-of-order responses when the week changes while
+// a request is still in flight.
 let loadToken = 0
 
 const days = computed(() =>
     Array.from({length: DAYS_IN_WEEK}, (_, index) => addDays(weekStart.value, index)),
 )
 
-const rangeLabel = computed(() =>
-    t('planner.weekRange', {
-      start: formatDay(weekStart.value),
-      end: formatDay(addDays(weekStart.value, DAYS_IN_WEEK - 1)),
-    }),
-)
-
 // Whether the displayed week is the current one; drives the Today
 // button's pressed state.
 const isCurrentWeek = computed(() => toIsoDate(startOfWeek(new Date())) === toIsoDate(weekStart.value))
 
-// A note slot draft is keyed as "date|scope".
-function noteKey(date: string, scope: DayNoteScope): string {
-  return `${date}|${scope}`
-}
-
-function serverNoteContent(date: string, scope: DayNoteScope): string {
-  const note = notes.value.find((n) => n.date === date && n.scope === scope)
-  return note?.content ?? ''
-}
+const rangeLabel = computed(() => {
+  const start = weekStart.value
+  const end = addDays(weekStart.value, DAYS_IN_WEEK - 1)
+  // Both ends carry the year only when the week crosses into January.
+  const sameYear = start.getFullYear() === end.getFullYear()
+  return t('planner.weekRange', {
+    start: sameYear ? formatDayMonth(start) : formatDayYear(start),
+    end: formatDayYear(end),
+  })
+})
 
 // The core already returns entries sorted by date then start time.
 const eventsByDay = computed(() => {
@@ -82,6 +66,17 @@ const eventsByDay = computed(() => {
 
 function entriesFor(date: string): Event[] {
   return eventsByDay.value.get(date) ?? []
+}
+
+// Groups feed the block dialog (select + own-group default), not a
+// filter: the grid shows every group's blocks.
+const ownGroupId = computed(() => {
+  const own = groups.value.find((group) => group.is_own) ?? groups.value[0]
+  return own?.id ?? null
+})
+
+function groupName(groupId: number): string {
+  return groups.value.find((group) => group.id === groupId)?.name ?? ''
 }
 
 const KIND_LABEL_KEYS: Record<EventKind, MessageKey> = {
@@ -107,52 +102,25 @@ function goToday(): void {
 }
 
 async function loadGroups(): Promise<void> {
-  loading.value = true
   try {
     groups.value = await groupList()
-    // The own group is the default: a teacher mostly plans her own
-    // week. Falls back to the first group when none is marked.
-    const preferred = groups.value.find((group) => group.is_own) ?? groups.value[0]
-    selectedGroupId.value = preferred?.id ?? null
   } catch (error) {
     loadError.value = describeIpcError(error, t('planner.loadError'))
-  } finally {
-    loading.value = false
   }
 }
 
 async function loadWeek(): Promise<void> {
-  const groupId = selectedGroupId.value
-  if (groupId === null) {
-    events.value = []
-    notes.value = []
-    noteDrafts.value = {}
-    return
-  }
   const token = ++loadToken
   loading.value = true
   loadError.value = null
   try {
     const from = toIsoDate(weekStart.value)
     const to = toIsoDate(addDays(weekStart.value, DAYS_IN_WEEK - 1))
-    const [eventRows, noteRows] = await Promise.all([
-      eventList(groupId, from, to),
-      dayNoteList(groupId, from, to),
-    ])
+    // Null group id is the core's "every group" contract.
+    const eventRows = await eventList(null, from, to)
     // A newer request may have started while this one was in flight.
     if (token !== loadToken) return
     events.value = eventRows
-    notes.value = noteRows
-    const drafts: Record<string, string> = {}
-    for (let index = 0; index < DAYS_IN_WEEK; index++) {
-      const date = toIsoDate(addDays(weekStart.value, index))
-      drafts[noteKey(date, 'theme')] = ''
-      drafts[noteKey(date, 'english')] = ''
-    }
-    for (const note of noteRows) {
-      drafts[noteKey(note.date, note.scope)] = note.content
-    }
-    noteDrafts.value = drafts
   } catch (error) {
     if (token !== loadToken) return
     loadError.value = describeIpcError(error, t('planner.loadError'))
@@ -162,36 +130,12 @@ async function loadWeek(): Promise<void> {
 }
 
 function retryLoad(): void {
-  if (groups.value.length === 0) {
-    void loadGroups()
-  } else {
-    void loadWeek()
-  }
+  void loadGroups()
+  void loadWeek()
 }
 
-// Saves on blur: quick to write, no explicit save button. A blank
-// draft means "no note" and removes the row on the core side.
-async function saveNote(date: string, scope: DayNoteScope): Promise<void> {
-  const groupId = selectedGroupId.value
-  if (groupId === null) return
-  const value = noteDrafts.value[noteKey(date, scope)] ?? ''
-  noteError.value = null
-  try {
-    await dayNoteSet({
-      group_id: groupId,
-      date,
-      scope,
-      content: value.trim() === '' ? null : value,
-    })
-  } catch (error) {
-    // Revert the draft to the last known server state.
-    noteDrafts.value[noteKey(date, scope)] = serverNoteContent(date, scope)
-    noteError.value = describeIpcError(error, t('planner.saveError'))
-  }
-}
-
-// Entry form dialog: create mode carries the clicked day for the date
-// prefill, edit mode the entry itself; the view owns the dialog state.
+// Block dialog: create mode carries the clicked day for the date
+// prefill, edit mode the block itself; the view owns the dialog state.
 const formOpen = ref(false)
 const editing = ref<Event | null>(null)
 const formDate = ref('')
@@ -250,20 +194,27 @@ async function handleDeleteEntry(event: Event): Promise<void> {
   }
 }
 
-function formatDay(date: Date): string {
+function formatDayMonth(date: Date): string {
   return new Intl.DateTimeFormat(locale.value, {day: 'numeric', month: 'long'}).format(date)
 }
 
-function formatDayMonth(date: Date): string {
-  return new Intl.DateTimeFormat(locale.value, {day: 'numeric', month: 'long'}).format(date)
+function formatDayYear(date: Date): string {
+  return new Intl.DateTimeFormat(locale.value, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date)
 }
 
 function formatWeekday(date: Date): string {
   return new Intl.DateTimeFormat(locale.value, {weekday: 'long'}).format(date)
 }
 
-onMounted(loadGroups)
-watch([selectedGroupId, weekStart], () => void loadWeek())
+onMounted(() => {
+  void loadGroups()
+  void loadWeek()
+})
+watch(weekStart, () => void loadWeek())
 </script>
 
 <template>
@@ -279,27 +230,19 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
             :class="{ 'planner__nav-button--active': isCurrentWeek }"
             :aria-pressed="isCurrentWeek"
             @click="goToday"
-        >{{ t('planner.today') }}
+        >
+          {{ t('planner.today') }}
         </button>
         <button type="button" class="planner__nav-button" :aria-label="t('planner.nextWeek')" @click="shiftWeek(7)">›
         </button>
       </div>
     </header>
-    <div class="planner__meta">
-      <p class="planner__range">{{ rangeLabel }}</p>
-      <label v-if="groups.length > 0" class="planner__group">
-        <span class="planner__group-label">{{ t('planner.groupLabel') }}</span>
-        <select v-model="selectedGroupId" class="planner__group-select">
-          <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.name }}</option>
-        </select>
-      </label>
-    </div>
+    <p class="planner__range">{{ rangeLabel }}</p>
 
     <p v-if="loadError" class="planner__error" role="alert">
       {{ loadError }}
       <button type="button" class="planner__retry" @click="retryLoad">{{ t('common.tryAgain') }}</button>
     </p>
-    <p v-else-if="noteError" class="planner__error" role="alert">{{ noteError }}</p>
 
     <div v-if="loading" class="stack" role="status">
       <span class="visually-hidden">{{ t('planner.loading') }}</span>
@@ -336,27 +279,6 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
           </button>
         </div>
 
-        <label class="planner__note">
-          <span class="planner__note-label">{{ t('planner.themeLabel') }}</span>
-          <textarea
-              v-model="noteDrafts[noteKey(toIsoDate(day), 'theme')]"
-              class="planner__note-input"
-              rows="2"
-              :placeholder="t('planner.themePlaceholder')"
-              @change="saveNote(toIsoDate(day), 'theme')"
-          />
-        </label>
-        <label class="planner__note">
-          <span class="planner__note-label">{{ t('planner.englishLabel') }}</span>
-          <textarea
-              v-model="noteDrafts[noteKey(toIsoDate(day), 'english')]"
-              class="planner__note-input"
-              rows="2"
-              :placeholder="t('planner.englishPlaceholder')"
-              @change="saveNote(toIsoDate(day), 'english')"
-          />
-        </label>
-
         <ul
             v-if="entriesFor(toIsoDate(day)).length > 0"
             class="planner__entries"
@@ -365,8 +287,11 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
         >
           <li v-for="event in entriesFor(toIsoDate(day))" :key="event.id">
             <button type="button" class="planner__entry" @click="openEdit(event)">
+              <span class="planner__entry-group">{{ groupName(event.group_id) }}</span>
               <span class="planner__entry-title">{{ entryTitle(event) }}</span>
-              <span v-if="event.time_start !== null" class="planner__entry-time">{{ event.time_start }}–{{ event.time_end }}</span>
+              <span v-if="event.time_start !== null" class="planner__entry-time">{{
+                  event.time_start
+                }}–{{ event.time_end }}</span>
               <span v-if="event.is_english" class="planner__entry-badge">{{ t('planner.englishBadge') }}</span>
               <span v-if="event.note !== null" class="planner__entry-note">{{ event.note }}</span>
             </button>
@@ -374,11 +299,12 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
         </ul>
       </li>
     </ol>
+
     <EventFormDialog
         :open="formOpen"
         :event="editing"
         :initial-date="formDate"
-        :initial-group-id="selectedGroupId"
+        :initial-group-id="ownGroupId"
         :groups="groups"
         :busy="entryBusy"
         :error="formError"
@@ -435,48 +361,13 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
 
 .planner__nav-button--active {
   background: var(--color-surface-muted);
-  color: var(--color-text-primary);
   cursor: default;
 }
 
-.planner__meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: var(--space-1) 0 var(--space-3);
-}
-
 .planner__range {
-  margin: 0;
+  margin: var(--space-1) 0 var(--space-3);
   font-size: var(--font-size-body-small);
   color: var(--color-text-secondary);
-}
-
-.planner__group {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.planner__group-label {
-  font-size: var(--font-size-caption);
-  line-height: var(--line-height-caption);
-  color: var(--color-text-secondary);
-}
-
-.planner__group-select {
-  block-size: var(--control-height);
-  padding-inline: var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-}
-
-.planner__group-select:focus-visible {
-  box-shadow: var(--focus-ring);
-  outline: none;
 }
 
 .planner__error {
@@ -487,9 +378,9 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
 
 .planner__retry {
   margin-inline-start: var(--space-2);
+  padding: 0;
   border: none;
   background: transparent;
-  padding: 0;
   color: var(--color-danger);
   text-decoration: underline;
   cursor: pointer;
@@ -518,30 +409,6 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
 .planner__day--today {
   background: var(--color-primary-surface);
   color: var(--color-on-primary-surface);
-}
-
-.planner__day-title {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-}
-
-.planner__day-date {
-  font-size: var(--font-size-body);
-  font-weight: 600;
-  line-height: var(--line-height-body);
-}
-
-.planner__day-weekday {
-  font-size: var(--font-size-caption);
-  line-height: var(--line-height-caption);
-  color: var(--color-text-secondary);
-}
-
-.planner__day--today .planner__day-date,
-.planner__day--today .planner__day-weekday {
-  color: inherit;
 }
 
 .planner__day-head {
@@ -574,36 +441,27 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
   outline: none;
 }
 
-.planner__note {
+.planner__day-title {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  margin: 0;
 }
 
-.planner__note-label {
+.planner__day-date {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  line-height: var(--line-height-body);
+}
+
+.planner__day-weekday {
   font-size: var(--font-size-caption);
   line-height: var(--line-height-caption);
   color: var(--color-text-secondary);
 }
 
-.planner__day--today .planner__note-label {
+.planner__day--today .planner__day-weekday {
   color: inherit;
-}
-
-.planner__note-input {
-  resize: vertical;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-  font: inherit;
-  font-size: var(--font-size-body-small);
-}
-
-.planner__note-input:focus-visible {
-  box-shadow: var(--focus-ring);
-  outline: none;
 }
 
 .planner__entries {
@@ -638,8 +496,15 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
   outline: none;
 }
 
+.planner__entry-group {
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  color: var(--color-text-secondary);
+}
+
 .planner__entry-title {
   font-size: var(--font-size-body-small);
+  font-weight: 600;
 }
 
 .planner__entry-time {
