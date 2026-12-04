@@ -5,14 +5,20 @@ import {groupList, type Group} from '../api/groups'
 import {
   dayNoteList,
   dayNoteSet,
+  eventCreate,
+  eventDelete,
   eventList,
+  eventUpdate,
   type DayNote,
   type DayNoteScope,
   type Event,
+  type EventInput,
   type EventKind,
 } from '../api/planner'
 import {locale, t, type MessageKey} from '../i18n'
+import EventFormDialog from '../components/planner/EventFormDialog.vue'
 import UiEmptyState from '../components/ui/UiEmptyState.vue'
+import UiIcon from '../components/ui/UiIcon.vue'
 import UiSkeleton from '../components/ui/UiSkeleton.vue'
 import {addDays, startOfWeek, toIsoDate} from '../components/planner/dates'
 
@@ -184,6 +190,66 @@ async function saveNote(date: string, scope: DayNoteScope): Promise<void> {
   }
 }
 
+// Entry form dialog: create mode carries the clicked day for the date
+// prefill, edit mode the entry itself; the view owns the dialog state.
+const formOpen = ref(false)
+const editing = ref<Event | null>(null)
+const formDate = ref('')
+const formError = ref('')
+const entryBusy = ref(false)
+
+function openCreate(date: string): void {
+  editing.value = null
+  formDate.value = date
+  formError.value = ''
+  formOpen.value = true
+}
+
+function openEdit(event: Event): void {
+  editing.value = event
+  formError.value = ''
+  formOpen.value = true
+}
+
+function closeForm(): void {
+  formOpen.value = false
+  editing.value = null
+}
+
+async function handleSave(input: EventInput): Promise<void> {
+  if (entryBusy.value) return
+  entryBusy.value = true
+  formError.value = ''
+  try {
+    if (editing.value) {
+      await eventUpdate(editing.value.id, input)
+    } else {
+      await eventCreate(input)
+    }
+    closeForm()
+    await loadWeek()
+  } catch (error) {
+    formError.value = describeIpcError(error, t('planner.saveError'))
+  } finally {
+    entryBusy.value = false
+  }
+}
+
+async function handleDeleteEntry(event: Event): Promise<void> {
+  if (entryBusy.value) return
+  entryBusy.value = true
+  formError.value = ''
+  try {
+    await eventDelete(event.id)
+    closeForm()
+    await loadWeek()
+  } catch (error) {
+    formError.value = describeIpcError(error, t('planner.deleteError'))
+  } finally {
+    entryBusy.value = false
+  }
+}
+
 function formatDay(date: Date): string {
   return new Intl.DateTimeFormat(locale.value, {day: 'numeric', month: 'long'}).format(date)
 }
@@ -255,10 +321,20 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
           class="planner__day"
           :class="{ 'planner__day--today': toIsoDate(day) === today }"
       >
-        <h2 class="planner__day-title">
-          <span class="planner__day-date">{{ formatDayMonth(day) }}</span>
-          <span class="planner__day-weekday">{{ formatWeekday(day) }}</span>
-        </h2>
+        <div class="planner__day-head">
+          <h2 class="planner__day-title">
+            <span class="planner__day-date">{{ formatDayMonth(day) }}</span>
+            <span class="planner__day-weekday">{{ formatWeekday(day) }}</span>
+          </h2>
+          <button
+              type="button"
+              class="planner__day-add"
+              :aria-label="t('planner.add')"
+              @click="openCreate(toIsoDate(day))"
+          >
+            <UiIcon name="plus"/>
+          </button>
+        </div>
 
         <label class="planner__note">
           <span class="planner__note-label">{{ t('planner.themeLabel') }}</span>
@@ -287,17 +363,29 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
             role="list"
             :aria-label="t('planner.entriesLabel')"
         >
-          <li v-for="event in entriesFor(toIsoDate(day))" :key="event.id" class="planner__entry">
-            <span class="planner__entry-title">{{ entryTitle(event) }}</span>
-            <span v-if="event.time_start !== null" class="planner__entry-time">{{ event.time_start }}–{{
-                event.time_end
-              }}</span>
-            <span v-if="event.is_english" class="planner__entry-badge">{{ t('planner.englishBadge') }}</span>
-            <span v-if="event.note !== null" class="planner__entry-note">{{ event.note }}</span>
+          <li v-for="event in entriesFor(toIsoDate(day))" :key="event.id">
+            <button type="button" class="planner__entry" @click="openEdit(event)">
+              <span class="planner__entry-title">{{ entryTitle(event) }}</span>
+              <span v-if="event.time_start !== null" class="planner__entry-time">{{ event.time_start }}–{{ event.time_end }}</span>
+              <span v-if="event.is_english" class="planner__entry-badge">{{ t('planner.englishBadge') }}</span>
+              <span v-if="event.note !== null" class="planner__entry-note">{{ event.note }}</span>
+            </button>
           </li>
         </ul>
       </li>
     </ol>
+    <EventFormDialog
+        :open="formOpen"
+        :event="editing"
+        :initial-date="formDate"
+        :initial-group-id="selectedGroupId"
+        :groups="groups"
+        :busy="entryBusy"
+        :error="formError"
+        @save="handleSave"
+        @cancel="closeForm"
+        @delete="handleDeleteEntry"
+    />
   </section>
 </template>
 
@@ -456,6 +544,36 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
   color: inherit;
 }
 
+.planner__day-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.planner__day-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--target-min);
+  block-size: var(--target-min);
+  flex-shrink: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.planner__day-add:hover {
+  background: var(--color-surface-muted);
+}
+
+.planner__day-add:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
 .planner__note {
   display: flex;
   flex-direction: column;
@@ -501,11 +619,23 @@ watch([selectedGroupId, weekStart], () => void loadWeek())
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  inline-size: 100%;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.planner__entry:hover {
+  background: var(--color-surface-muted);
+}
+
+.planner__entry:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
 }
 
 .planner__entry-title {
