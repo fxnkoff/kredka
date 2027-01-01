@@ -95,7 +95,8 @@ const ownGroupId = computed(() => {
   return own?.id ?? null
 })
 
-function groupName(groupId: number): string {
+function groupName(groupId: number | null): string {
+  if (groupId === null) return t('planner.allGroups')
   return groups.value.find((group) => group.id === groupId)?.name ?? ''
 }
 
@@ -136,7 +137,7 @@ async function loadWeek(): Promise<void> {
   try {
     const from = toIsoDate(weekStart.value)
     const to = toIsoDate(addDays(weekStart.value, DAYS_IN_WEEK - 1))
-    // Null group id is the core's "every group" contract.
+    // A null filter returns every group and shared blocks.
     const [eventRows, dayNoteRows] = await Promise.all([
       eventList(null, from, to),
       dayNoteList(null, from, to),

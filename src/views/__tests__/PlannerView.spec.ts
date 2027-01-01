@@ -43,6 +43,14 @@ const entries = [
     },
 ]
 
+const sharedEntry = {
+    ...entries[0],
+    id: 8,
+    group_id: null,
+    kind: 'walk',
+    title: 'Wspólny spacer',
+}
+
 const dayNotes: DayNote[] = [
     {
         id: 1,
@@ -89,6 +97,15 @@ describe('PlannerView', () => {
         expect(wrapper.find('.planner__day-notes--filled').attributes('data-date')).toBe('2026-12-07')
         expect(wrapper.text()).toContain('Temat')
         expect(wrapper.text()).toContain('Kredki')
+    })
+
+    it('labels shared blocks as all groups', async () => {
+        eventListMock.mockResolvedValue([sharedEntry])
+        const wrapper = mountView()
+        await flushPromises()
+
+        expect(wrapper.find('.planner__entry-group').text()).toBe('All groups')
+        expect(wrapper.text()).toContain('Wspólny spacer')
     })
 
     it('renders seven day columns from Monday through Sunday', async () => {

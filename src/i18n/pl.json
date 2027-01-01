@@ -81,6 +81,7 @@
   "planner.nextWeek": "Następny tydzień",
   "planner.weekRange": "{start} – {end}",
   "planner.groupLabel": "Grupa",
+  "planner.allGroups": "Wszystkie grupy",
   "planner.loadError": "Nie udało się wczytać planera. Spróbuj ponownie.",
   "planner.loading": "Wczytywanie planera",
   "planner.emptyTitle": "Brak grup",

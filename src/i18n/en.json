@@ -75,6 +75,7 @@
   "planner.nextWeek": "Next week",
   "planner.weekRange": "{start} – {end}",
   "planner.groupLabel": "Group",
+  "planner.allGroups": "All groups",
   "planner.loadError": "Could not load the planner. Try again.",
   "planner.loading": "Loading the planner",
   "planner.emptyTitle": "No groups yet",

@@ -8,7 +8,7 @@ export type DayNoteScope = 'theme' | 'english'
 
 export interface Event {
     id: number
-    group_id: number
+    group_id: number | null
     kind: EventKind
     title: string | null
     date_start: string
@@ -21,7 +21,7 @@ export interface Event {
 }
 
 export interface EventInput {
-    group_id: number
+    group_id: number | null
     kind: EventKind
     title: string | null
     date_start: string
@@ -69,7 +69,7 @@ export function parseEvent(raw: unknown): Event {
     const e = asRecord(raw, 'event')
     if (
         typeof e.id !== 'number' ||
-        typeof e.group_id !== 'number' ||
+        (e.group_id !== null && typeof e.group_id !== 'number') ||
         typeof e.date_start !== 'string' ||
         (e.title !== null && typeof e.title !== 'string') ||
         (e.time_start !== null && typeof e.time_start !== 'string') ||
