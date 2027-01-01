@@ -4,7 +4,7 @@ use super::map_not_found;
 use crate::domain::{Group, GroupInput};
 use crate::error::{Error, Result};
 use crate::time_util;
-use rusqlite::{params, Connection, OptionalExtension, Row};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 const GROUP_COLUMNS: &str = "id, name, is_english, is_own, note, created_at, updated_at";
 

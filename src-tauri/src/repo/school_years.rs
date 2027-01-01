@@ -6,7 +6,7 @@ use super::map_not_found;
 use crate::domain::{SchoolYear, SchoolYearInput};
 use crate::error::{Error, Result};
 use crate::time_util;
-use rusqlite::{params, Connection, Row};
+use rusqlite::{Connection, Row, params};
 
 const YEAR_COLUMNS: &str = "id, name, start, end, archived, created_at, updated_at";
 
