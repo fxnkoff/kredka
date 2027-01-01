@@ -2,10 +2,10 @@
 
 use tauri::State;
 
+use crate::AppState;
 use crate::domain::{DayNote, DayNoteInput};
 use crate::error::Error;
 use crate::repo;
-use crate::AppState;
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn day_note_set(state: State<'_, AppState>, input: DayNoteInput) -> Result<(), Error> {

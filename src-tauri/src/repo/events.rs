@@ -4,10 +4,9 @@ use super::{ensure_date_range, ensure_group_exists, map_not_found};
 use crate::domain::{Event, EventInput, EventKind};
 use crate::error::{Error, Result};
 use crate::time_util;
-use rusqlite::{params, Connection, Row};
+use rusqlite::{Connection, Row, params};
 
-const EVENT_COLUMNS: &str =
-    "id, group_id, kind, title, date_start, time_start, time_end, is_english, note, created_at, updated_at";
+const EVENT_COLUMNS: &str = "id, group_id, kind, title, date_start, time_start, time_end, is_english, note, created_at, updated_at";
 
 fn row_to_event(row: &Row<'_>) -> rusqlite::Result<Event> {
     let kind: String = row.get(2)?;

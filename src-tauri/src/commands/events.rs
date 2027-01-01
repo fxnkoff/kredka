@@ -2,10 +2,10 @@
 
 use tauri::State;
 
+use crate::AppState;
 use crate::domain::{Event, EventInput};
 use crate::error::Error;
 use crate::repo;
-use crate::AppState;
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn event_list(

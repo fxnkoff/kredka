@@ -60,7 +60,7 @@ mod tests {
              VALUES ('Kredki', 1, ?1, ?1)",
             [CREATED_AT],
         )
-            .unwrap();
+        .unwrap();
 
         let second = conn.execute(
             "INSERT INTO groups (name, is_own, created_at, updated_at)
@@ -86,7 +86,7 @@ mod tests {
              VALUES ('Kredki', 1, 0, ?1, ?1)",
             [CREATED_AT],
         )
-            .unwrap();
+        .unwrap();
 
         let bad_kind = conn.execute(
             "INSERT INTO events (group_id, kind, date_start, time_start, time_end,

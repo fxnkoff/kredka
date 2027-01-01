@@ -4,7 +4,7 @@ use super::{ensure_date_range, ensure_group_exists};
 use crate::domain::{DayNote, DayNoteInput, DayNoteScope};
 use crate::error::Result;
 use crate::time_util;
-use rusqlite::{params, Connection, Row};
+use rusqlite::{Connection, Row, params};
 
 const NOTE_COLUMNS: &str = "id, group_id, date, scope, theme, note, created_at, updated_at";
 
@@ -94,8 +94,8 @@ pub fn list(
 mod tests {
     use super::*;
     use crate::db;
-    use crate::error::Error;
     use crate::domain::GroupInput;
+    use crate::error::Error;
     use crate::repo::groups;
 
     fn group(name: &str) -> GroupInput {
