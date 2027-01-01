@@ -133,4 +133,74 @@ describe('smoke', () => {
         expect(round.notes[0].scope).toBe('theme');
         expect(round.notes[0].content).toBe('Zima w przedszkolu');
     });
+
+    it('saves, reopens and clears day notes through the planner UI', async () => {
+        const created = (await browser.tauri.execute(({ core }) =>
+            core.invoke('group_create', {
+                input: { name: 'E2E Day Notes UI', is_english: true, is_own: false },
+            }),
+        )) as Group;
+
+        const railButtons = await browser.$$('.rail__button');
+        await railButtons[1].click();
+        const firstNotesButton = await browser.$('.planner__day-notes');
+        await firstNotesButton.waitForExist({ timeout: 10_000 });
+        const date = await firstNotesButton.getAttribute('data-date');
+        if (!date) throw new Error('Day notes button has no data-date');
+
+        const openNotes = async () => {
+            const button = await browser.$(`.planner__day-notes[data-date="${date}"]`);
+            await button.waitForExist({ timeout: 10_000 });
+            await button.click();
+            const dialog = await browser.$('#day-notes-dialog');
+            await dialog.waitForDisplayed({ timeout: 5_000 });
+            const select = await browser.$('#day-notes-group');
+            await select.selectByAttribute('value', String(created.id));
+            await browser.waitUntil(
+                async () => (await browser.$('#day-notes-save').isEnabled()),
+                { timeout: 5_000, timeoutMsg: 'Day notes save button stayed disabled' },
+            );
+        };
+        const waitForClosed = async () => {
+            await browser.waitUntil(
+                async () => !(await browser.$('#day-notes-dialog').isDisplayed()),
+                { timeout: 10_000, timeoutMsg: 'Day notes dialog did not close' },
+            );
+        };
+
+        await openNotes();
+        await (await browser.$('#day-notes-theme')).setValue('  Zima UI  ');
+        await (await browser.$('#day-notes-english')).setValue('Winter UI');
+        await (await browser.$('#day-notes-save')).click();
+        await waitForClosed();
+
+        await openNotes();
+        await browser.waitUntil(
+            async () => (await browser.$('#day-notes-theme').getValue()) === 'Zima UI',
+            { timeout: 5_000, timeoutMsg: 'Saved theme was not loaded into the dialog' },
+        );
+        expect(await (await browser.$('#day-notes-english')).getValue()).toBe('Winter UI');
+
+        await (await browser.$('#day-notes-theme')).setValue('   ');
+        await (await browser.$('#day-notes-english')).setValue('   ');
+        await (await browser.$('#day-notes-save')).click();
+        await waitForClosed();
+
+        const remaining = (await browser.tauri.execute(({ core }) =>
+            core.invoke('group_list').then((groups) => {
+                const group = (groups as Group[]).find((item) => item.name === 'E2E Day Notes UI');
+                if (!group) throw new Error('E2E day notes group not found');
+                return core.invoke('day_note_list', {
+                    group_id: group.id,
+                    from: '2000-01-01',
+                    to: '2999-12-31',
+                });
+            }),
+        )) as DayNote[];
+        expect(remaining).toHaveLength(0);
+
+        await openNotes();
+        expect(await (await browser.$('#day-notes-theme')).getValue()).toBe('');
+        expect(await (await browser.$('#day-notes-english')).getValue()).toBe('');
+    });
 });

@@ -3,6 +3,8 @@ import {flushPromises, mount} from '@vue/test-utils'
 
 const groupListMock = vi.hoisted(() => vi.fn())
 const eventListMock = vi.hoisted(() => vi.fn())
+const dayNoteListMock = vi.hoisted(() => vi.fn())
+const dayNoteSetMock = vi.hoisted(() => vi.fn())
 
 vi.mock('../../api/groups', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../../api/groups')>()
@@ -11,9 +13,11 @@ vi.mock('../../api/groups', async (importOriginal) => {
 
 vi.mock('../../api/planner', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../../api/planner')>()
-    return {...actual, eventList: eventListMock}
+    return {...actual, eventList: eventListMock, dayNoteList: dayNoteListMock, dayNoteSet: dayNoteSetMock}
 })
 
+import type {DayNote, DayNoteInput} from '../../api/planner'
+import DayNotesDialog from '../../components/planner/DayNotesDialog.vue'
 import EventFormDialog from '../../components/planner/EventFormDialog.vue'
 import PlannerView from '../PlannerView.vue'
 
@@ -38,6 +42,23 @@ const entries = [
     },
 ]
 
+const dayNotes: DayNote[] = [
+    {
+        id: 1,
+        group_id: 2,
+        date: '2026-12-07',
+        scope: 'theme',
+        content: 'Zima',
+        created_at: '2026-12-01T08:00:00Z',
+        updated_at: '2026-12-01T08:00:00Z',
+    },
+]
+
+const dayNoteInputs: DayNoteInput[] = [
+    {group_id: 2, date: '2026-12-07', scope: 'theme', content: 'Wiosna'},
+    {group_id: 2, date: '2026-12-07', scope: 'english', content: null},
+]
+
 function mountView() {
     return mount(PlannerView)
 }
@@ -49,6 +70,8 @@ describe('PlannerView', () => {
         vi.setSystemTime(new Date(2026, 11, 9, 10, 0, 0))
         groupListMock.mockResolvedValue(groups)
         eventListMock.mockResolvedValue(entries)
+        dayNoteListMock.mockResolvedValue(dayNotes)
+        dayNoteSetMock.mockResolvedValue(undefined)
     })
 
     afterEach(() => {
@@ -61,6 +84,8 @@ describe('PlannerView', () => {
         await flushPromises()
 
         expect(eventListMock).toHaveBeenCalledWith(null, '2026-12-07', '2026-12-11')
+        expect(dayNoteListMock).toHaveBeenCalledWith(null, '2026-12-07', '2026-12-11')
+        expect(wrapper.find('.planner__day-notes--filled').attributes('data-date')).toBe('2026-12-07')
         expect(wrapper.text()).toContain('Temat')
         expect(wrapper.text()).toContain('Kredki')
     })
@@ -87,5 +112,49 @@ describe('PlannerView', () => {
         expect(dialog.props('event')).toBe(null)
         expect(dialog.props('initialDate')).toBe('2026-12-07')
         expect(dialog.props('initialGroupId')).toBe(2)
+    })
+
+    it('opens day notes for the clicked day with every group available', async () => {
+        const wrapper = mountView()
+        await flushPromises()
+
+        await wrapper.find('.planner__day-notes[data-date="2026-12-07"]').trigger('click')
+
+        const dialog = wrapper.findComponent(DayNotesDialog)
+        expect(dialog.props('open')).toBe(true)
+        expect(dialog.props('date')).toBe('2026-12-07')
+        expect(dialog.props('initialGroupId')).toBe(2)
+        expect(dialog.props('groups')).toEqual(groups)
+        expect(dialog.props('notes')).toEqual(dayNotes)
+    })
+
+    it('saves both day note scopes, reloads and closes on success', async () => {
+        const wrapper = mountView()
+        await flushPromises()
+        await wrapper.find('.planner__day-notes').trigger('click')
+        const dialog = wrapper.findComponent(DayNotesDialog)
+
+        dialog.vm.$emit('save', dayNoteInputs)
+        await flushPromises()
+
+        expect(dayNoteSetMock).toHaveBeenNthCalledWith(1, dayNoteInputs[0])
+        expect(dayNoteSetMock).toHaveBeenNthCalledWith(2, dayNoteInputs[1])
+        expect(dayNoteListMock).toHaveBeenCalledTimes(2)
+        expect(dialog.props('open')).toBe(false)
+    })
+
+    it('keeps day notes open and reloads after a save error', async () => {
+        dayNoteSetMock.mockRejectedValueOnce(new Error('IPC unavailable'))
+        const wrapper = mountView()
+        await flushPromises()
+        await wrapper.find('.planner__day-notes').trigger('click')
+        const dialog = wrapper.findComponent(DayNotesDialog)
+
+        dialog.vm.$emit('save', dayNoteInputs)
+        await flushPromises()
+
+        expect(dialog.props('open')).toBe(true)
+        expect(dialog.props('error')).not.toBe('')
+        expect(dayNoteListMock).toHaveBeenCalledTimes(2)
     })
 })
