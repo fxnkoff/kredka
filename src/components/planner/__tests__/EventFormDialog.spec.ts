@@ -31,6 +31,8 @@ const entry: Event = {
     updated_at: '2026-12-01T08:00:00Z',
 }
 
+const sharedEntry: Event = {...entry, group_id: null}
+
 function mountDialog(overrides: { event?: Event | null; initialDate?: string; initialGroupId?: number | null } = {}) {
     return mount(EventFormDialog, {
         props: {
@@ -61,6 +63,15 @@ describe('EventFormDialog', () => {
         expect((wrapper.find('#entry-time-end').element as HTMLInputElement).value).toBe('10:15')
     })
 
+    it('keeps a shared entry shared in edit mode', async () => {
+        const wrapper = mountDialog({event: sharedEntry})
+        const select = wrapper.find('#entry-group').element as HTMLSelectElement
+        expect(select.selectedOptions[0].textContent).toBe('All groups')
+
+        await wrapper.find('form').trigger('submit.prevent')
+        expect(wrapper.emitted('save')?.[0]?.[0]).toMatchObject({group_id: null})
+    })
+
     it('blocks save and shows an inline error when the date is empty', async () => {
         const wrapper = mountDialog()
         await wrapper.find('#entry-date').setValue('')
@@ -89,6 +100,14 @@ describe('EventFormDialog', () => {
                 },
             ],
         ])
+    })
+
+    it('emits a null group id when all groups is selected', async () => {
+        const wrapper = mountDialog()
+        await wrapper.find('#entry-group').setValue('all-groups')
+
+        await wrapper.find('form').trigger('submit.prevent')
+        expect(wrapper.emitted('save')?.[0]?.[0]).toMatchObject({group_id: null})
     })
 
     it('asks for confirmation before emitting delete', async () => {

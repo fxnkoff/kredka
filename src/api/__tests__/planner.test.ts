@@ -35,6 +35,16 @@ describe('planner payload validation', () => {
         expect(parseEvent(validEvent).kind).toBe('lesson')
     })
 
+    it('parses a shared event with a null group id', () => {
+        expect(parseEvent({...validEvent, group_id: null}).group_id).toBeNull()
+    })
+
+    it('rejects an event with a missing group id', () => {
+        const broken = {...validEvent} as Record<string, unknown>
+        delete broken.group_id
+        expect(() => parseEvent(broken)).toThrow('unexpected payload')
+    })
+
     it('parses an event with a null title and no times', () => {
         const untimed = {...validEvent, title: null, time_start: null, time_end: null}
         const parsed = parseEvent(untimed)

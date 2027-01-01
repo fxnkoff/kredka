@@ -43,13 +43,23 @@ const KIND_LABEL_KEYS: Record<EventKind, MessageKey> = {
   other: 'planner.kind.other',
 }
 
+const ALL_GROUPS = 'all-groups'
+type GroupSelection = number | typeof ALL_GROUPS | ''
+
+function draftGroupId(): GroupSelection {
+  if (props.event) {
+    return props.event.group_id === null ? ALL_GROUPS : props.event.group_id
+  }
+  return props.initialGroupId ?? ''
+}
+
 const dialog = ref<HTMLDialogElement | null>(null)
 const confirmDelete = ref(false)
 
 // Drafts start from the props so a dialog mounted already open
 // renders prefilled on its first paint (same pattern as GroupForm).
 const kind = ref<EventKind>(props.event?.kind ?? 'lesson')
-const groupId = ref<number | null>(props.event?.group_id ?? props.initialGroupId)
+const groupId = ref<GroupSelection>(draftGroupId())
 const date = ref(props.event?.date_start ?? props.initialDate)
 const timeStart = ref(props.event?.time_start ?? '')
 const timeEnd = ref(props.event?.time_end ?? '')
@@ -60,7 +70,7 @@ const dateError = ref('')
 
 function resetFields(): void {
   kind.value = props.event?.kind ?? 'lesson'
-  groupId.value = props.event?.group_id ?? props.initialGroupId
+  groupId.value = draftGroupId()
   date.value = props.event?.date_start ?? props.initialDate
   timeStart.value = props.event?.time_start ?? ''
   timeEnd.value = props.event?.time_end ?? ''
@@ -93,8 +103,9 @@ onMounted(() => {
 
 function submit(): void {
   dateError.value = ''
-  const group = groupId.value
-  if (group === null) return
+  const selection = groupId.value
+  if (selection === '') return
+  const group = selection === ALL_GROUPS ? null : selection
   if (date.value === '') {
     dateError.value = t('planner.formDateRequired')
     return
@@ -143,6 +154,7 @@ function confirmDeleteEntry(): void {
       <div class="form__field">
         <label class="form__label" for="entry-group">{{ t('planner.groupLabel') }}</label>
         <select id="entry-group" v-model="groupId" class="form__input">
+          <option :value="ALL_GROUPS">{{ t('planner.allGroups') }}</option>
           <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.name }}</option>
         </select>
       </div>
