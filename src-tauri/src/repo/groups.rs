@@ -78,8 +78,9 @@ pub fn update(conn: &Connection, id: i64, input: &GroupInput) -> Result<Group> {
     get(conn, id)
 }
 
-/// Deletes a group. A group that still has children, planned events or
-/// day notes cannot be deleted; remove those first.
+/// Deletes a group. A group that still has children, group-specific events or
+/// day notes cannot be deleted; remove those first. Shared events have no
+/// group id and do not block deletion.
 pub fn delete(conn: &Connection, id: i64) -> Result<()> {
     let children: i64 = conn.query_row(
         "SELECT COUNT(*) FROM children WHERE group_id = ?1",
@@ -275,7 +276,7 @@ mod tests {
         events::create(
             &conn,
             &EventInput {
-                group_id: created.id,
+                group_id: Some(created.id),
                 kind: EventKind::Lesson,
                 title: None,
                 date_start: "2026-12-07".to_string(),
@@ -290,6 +291,29 @@ mod tests {
             delete(&conn, created.id),
             Err(Error::GroupHasEvents(_))
         ));
+    }
+
+    #[test]
+    fn delete_group_succeeds_when_shared_events_exist() {
+        let conn = db::open_test();
+        let created = create(&conn, &group("Kredki")).unwrap();
+        let shared = events::create(
+            &conn,
+            &EventInput {
+                group_id: None,
+                kind: EventKind::Lesson,
+                title: Some("Wspólny blok".to_string()),
+                date_start: "2026-12-07".to_string(),
+                time_start: None,
+                time_end: None,
+                is_english: false,
+                note: None,
+            },
+        )
+        .unwrap();
+
+        delete(&conn, created.id).unwrap();
+        assert_eq!(events::get(&conn, shared.id).unwrap().group_id, None);
     }
 
     #[test]

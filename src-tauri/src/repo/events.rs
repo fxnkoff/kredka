@@ -27,14 +27,24 @@ fn row_to_event(row: &Row<'_>) -> rusqlite::Result<Event> {
     })
 }
 
-/// Lists events within a date range (inclusive), optionally narrowed to
-/// one group, ordered by date then start time. Entries without times
-/// sort first, matching the "background entries on top" layout.
+/// A shared event needs no group check; a group-specific event must reference
+/// an existing group. Sharing is always explicit and never inferred from kind.
+fn ensure_event_group_exists(conn: &Connection, group_id: Option<i64>) -> Result<()> {
+    if let Some(id) = group_id {
+        ensure_group_exists(conn, id)?;
+    }
+    Ok(())
+}
+
+/// Lists events within a date range (inclusive), ordered by date then start
+/// time. `Some(group)` includes that group's events and shared events; `None`
+/// lists every group and shared events. Entries without times sort first,
+/// matching the "background entries on top" layout.
 pub fn list(conn: &Connection, group_id: Option<i64>, from: &str, to: &str) -> Result<Vec<Event>> {
     ensure_date_range(from, to)?;
     let mut stmt = conn.prepare_cached(&format!(
         "SELECT {EVENT_COLUMNS} FROM events
-         WHERE (?1 IS NULL OR group_id = ?1)
+         WHERE (?1 IS NULL OR group_id = ?1 OR group_id IS NULL)
            AND date_start BETWEEN ?2 AND ?3
          ORDER BY date_start, time_start, time_end, id"
     ))?;
@@ -50,13 +60,13 @@ pub fn get(conn: &Connection, id: i64) -> Result<Event> {
         .map_err(map_not_found)
 }
 
-/// Creates an event. Domain validation runs first, then the group is
-/// checked explicitly; the database CHECK constraints are the safety
-/// net, not the primary check. `rrule` stays NULL: the planner is
-/// single-occurrence only until M3.
+/// Creates an event. Domain validation runs first, then the optional group is
+/// checked explicitly; the database constraints are the safety net, not the
+/// primary check. `group_id = None` explicitly creates a shared event.
+/// `rrule` stays NULL: the planner is single-occurrence only until M3.
 pub fn create(conn: &Connection, input: &EventInput) -> Result<Event> {
     input.validate()?;
-    ensure_group_exists(conn, input.group_id)?;
+    ensure_event_group_exists(conn, input.group_id)?;
     let now = time_util::now_utc();
     conn.execute(
         "INSERT INTO events
@@ -78,11 +88,11 @@ pub fn create(conn: &Connection, input: &EventInput) -> Result<Event> {
     get(conn, conn.last_insert_rowid())
 }
 
-/// Replaces an event's editable fields, including a move to another
-/// group. `rrule` stays untouched: recurring events arrive in M3.
+/// Replaces an event's editable fields, including a move between a group and
+/// shared scope. `rrule` stays untouched: recurring events arrive in M3.
 pub fn update(conn: &Connection, id: i64, input: &EventInput) -> Result<Event> {
     input.validate()?;
-    ensure_group_exists(conn, input.group_id)?;
+    ensure_event_group_exists(conn, input.group_id)?;
     let changed = conn.execute(
         "UPDATE events
          SET group_id = ?2, kind = ?3, title = ?4, date_start = ?5, time_start = ?6,
@@ -132,7 +142,7 @@ mod tests {
         }
     }
 
-    fn event(group_id: i64, date: &str) -> EventInput {
+    fn event_with_group(group_id: Option<i64>, date: &str) -> EventInput {
         EventInput {
             group_id,
             kind: EventKind::Lesson,
@@ -145,19 +155,47 @@ mod tests {
         }
     }
 
+    fn event(group_id: i64, date: &str) -> EventInput {
+        event_with_group(Some(group_id), date)
+    }
+
+    fn shared_event(date: &str) -> EventInput {
+        event_with_group(None, date)
+    }
+
     #[test]
     fn create_and_get_roundtrip() {
         let conn = db::open_test();
         let group = groups::create(&conn, &group("Kredki")).unwrap();
         let created = create(&conn, &event(group.id, "2026-12-07")).unwrap();
 
-        assert_eq!(created.group_id, group.id);
+        assert_eq!(created.group_id, Some(group.id));
         assert_eq!(created.kind, EventKind::Lesson);
         assert_eq!(created.title.as_deref(), Some("Temat"));
         assert_eq!(created.date_start, "2026-12-07");
         assert_eq!(created.time_start.as_deref(), Some("09:00"));
         assert_eq!(created.time_end.as_deref(), Some("10:15"));
         assert_eq!(get(&conn, created.id).unwrap(), created);
+    }
+
+    #[test]
+    fn create_shared_event_roundtrip() {
+        let conn = db::open_test();
+        let created = create(&conn, &shared_event("2026-12-07")).unwrap();
+
+        assert_eq!(created.group_id, None);
+        assert_eq!(get(&conn, created.id).unwrap().group_id, None);
+    }
+
+    #[test]
+    fn grouped_meal_is_not_implicitly_shared() {
+        let conn = db::open_test();
+        let group = groups::create(&conn, &group("Kredki")).unwrap();
+        let mut input = event(group.id, "2026-12-07");
+        input.kind = EventKind::Meal;
+
+        let created = create(&conn, &input).unwrap();
+        assert_eq!(created.group_id, Some(group.id));
     }
 
     #[test]
@@ -203,6 +241,24 @@ mod tests {
     }
 
     #[test]
+    fn update_moves_event_between_group_and_shared_scope() {
+        let conn = db::open_test();
+        let group = groups::create(&conn, &group("Kredki")).unwrap();
+        let created = create(&conn, &event(group.id, "2026-12-07")).unwrap();
+
+        let mut to_shared = shared_event("2026-12-08");
+        to_shared.title = Some("Wspólny".to_string());
+        let updated = update(&conn, created.id, &to_shared).unwrap();
+        assert_eq!(updated.group_id, None);
+        assert_eq!(updated.title.as_deref(), Some("Wspólny"));
+
+        let to_group = event(group.id, "2026-12-09");
+        let updated = update(&conn, created.id, &to_group).unwrap();
+        assert_eq!(updated.group_id, Some(group.id));
+        assert_eq!(updated.date_start, "2026-12-09");
+    }
+
+    #[test]
     fn delete_succeeds_and_missing_is_not_found() {
         let conn = db::open_test();
         let group = groups::create(&conn, &group("Kredki")).unwrap();
@@ -236,6 +292,27 @@ mod tests {
             .map(|event| event.date_start)
             .collect();
         assert_eq!(one_day, vec!["2026-12-09"]);
+
+        assert_eq!(
+            list(&conn, None, "2026-12-01", "2026-12-31").unwrap().len(),
+            3
+        );
+    }
+
+    #[test]
+    fn list_group_includes_shared_but_not_other_groups() {
+        let conn = db::open_test();
+        let a = groups::create(&conn, &group("Kredki")).unwrap();
+        let b = groups::create(&conn, &group("Biedronki")).unwrap();
+        let own = create(&conn, &event(a.id, "2026-12-07")).unwrap();
+        let shared = create(&conn, &shared_event("2026-12-07")).unwrap();
+        create(&conn, &event(b.id, "2026-12-07")).unwrap();
+
+        let listed = list(&conn, Some(a.id), "2026-12-01", "2026-12-31").unwrap();
+        assert_eq!(listed.len(), 2);
+        assert!(listed.iter().any(|event| event.id == own.id));
+        assert!(listed.iter().any(|event| event.id == shared.id));
+        assert!(!listed.iter().any(|event| event.group_id == Some(b.id)));
 
         assert_eq!(
             list(&conn, None, "2026-12-01", "2026-12-31").unwrap().len(),

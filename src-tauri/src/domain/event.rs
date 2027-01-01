@@ -48,7 +48,8 @@ impl EventKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Event {
     pub id: i64,
-    pub group_id: i64,
+    /// `None` marks an explicitly shared entry; `Some(id)` belongs to a group.
+    pub group_id: Option<i64>,
     pub kind: EventKind,
     /// Empty titles are stored as NULL; the UI substitutes a kind label.
     pub title: Option<String>,
@@ -68,7 +69,10 @@ pub struct Event {
 /// Editable fields of an entry, shared by create and update.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EventInput {
-    pub group_id: i64,
+    /// `None` explicitly selects a shared entry. No kind is shared by default.
+    /// The custom deserializer keeps the field required while allowing null.
+    #[serde(deserialize_with = "deserialize_group_id")]
+    pub group_id: Option<i64>,
     pub kind: EventKind,
     pub title: Option<String>,
     pub date_start: String,
@@ -76,6 +80,15 @@ pub struct EventInput {
     pub time_end: Option<String>,
     pub is_english: bool,
     pub note: Option<String>,
+}
+
+/// Deserializes a required but nullable group id. Without this helper Serde
+/// would treat a missing field like an explicit null and silently share it.
+fn deserialize_group_id<'de, D>(deserializer: D) -> std::result::Result<Option<i64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<i64>::deserialize(deserializer)
 }
 
 impl EventInput {
@@ -124,7 +137,7 @@ mod tests {
 
     fn input(date_start: &str) -> EventInput {
         EventInput {
-            group_id: 1,
+            group_id: Some(1),
             kind: EventKind::Lesson,
             title: None,
             date_start: date_start.to_string(),
@@ -161,6 +174,26 @@ mod tests {
         );
         let kind: EventKind = serde_json::from_value(serde_json::json!("lesson")).unwrap();
         assert_eq!(kind, EventKind::Lesson);
+    }
+
+    #[test]
+    fn group_id_is_required_but_nullable() {
+        let grouped = input("2026-12-07");
+        let grouped_json = serde_json::to_value(&grouped).unwrap();
+        assert_eq!(grouped_json["group_id"], serde_json::json!(1));
+        let decoded: EventInput = serde_json::from_value(grouped_json.clone()).unwrap();
+        assert_eq!(decoded.group_id, Some(1));
+
+        let mut shared = input("2026-12-07");
+        shared.group_id = None;
+        let shared_json = serde_json::to_value(&shared).unwrap();
+        assert_eq!(shared_json["group_id"], serde_json::json!(null));
+        let decoded: EventInput = serde_json::from_value(shared_json).unwrap();
+        assert_eq!(decoded.group_id, None);
+
+        let mut missing = grouped_json;
+        missing.as_object_mut().unwrap().remove("group_id");
+        assert!(serde_json::from_value::<EventInput>(missing).is_err());
     }
 
     #[test]
