@@ -134,7 +134,7 @@ describe('smoke', () => {
         expect(round.notes[0].content).toBe('Zima w przedszkolu');
     });
 
-    it('saves, reopens and clears day notes through the planner UI', async () => {
+    it('saves, reopens and clears Sunday day notes through the planner UI', async () => {
         const created = (await browser.tauri.execute(({ core }) =>
             core.invoke('group_create', {
                 input: { name: 'E2E Day Notes UI', is_english: true, is_own: false },
@@ -143,9 +143,10 @@ describe('smoke', () => {
 
         const railButtons = await browser.$$('.rail__button');
         await railButtons[1].click();
-        const firstNotesButton = await browser.$('.planner__day-notes');
-        await firstNotesButton.waitForExist({ timeout: 10_000 });
-        const date = await firstNotesButton.getAttribute('data-date');
+        const sundayNotesButton = await browser.$('.planner__day:last-child .planner__day-notes');
+        await sundayNotesButton.waitForExist({ timeout: 10_000 });
+        expect(await browser.$$('.planner__day-notes')).toHaveLength(7);
+        const date = await sundayNotesButton.getAttribute('data-date');
         if (!date) throw new Error('Day notes button has no data-date');
 
         const openNotes = async () => {

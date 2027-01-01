@@ -23,8 +23,8 @@ import UiEmptyState from '../components/ui/UiEmptyState.vue'
 import UiIcon from '../components/ui/UiIcon.vue'
 import UiSkeleton from '../components/ui/UiSkeleton.vue'
 
-// Preschool weeks run Monday to Friday (decision M2.2 B).
-const DAYS_IN_WEEK = 5
+// Preschool weeks run Monday to Sunday so weekend entries stay visible.
+const DAYS_IN_WEEK = 7
 
 const groups = shallowRef<Group[]>([])
 
@@ -492,7 +492,7 @@ watch(weekStart, () => void loadWeek())
 .planner__grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--space-2);
   list-style: none;
   margin: 0;

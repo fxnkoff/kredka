@@ -32,7 +32,8 @@ const entries = [
         group_id: 2,
         kind: 'lesson',
         title: 'Temat',
-        date_start: '2026-12-07',
+        // Sunday entry verifies that weekend blocks remain visible.
+        date_start: '2026-12-13',
         time_start: '09:00',
         time_end: '10:15',
         is_english: false,
@@ -66,7 +67,7 @@ function mountView() {
 describe('PlannerView', () => {
     beforeEach(() => {
         vi.useFakeTimers()
-        // Wednesday, 9 December 2026: the week runs 7–11 December.
+        // Wednesday, 9 December 2026: the week runs 7 to 13 December.
         vi.setSystemTime(new Date(2026, 11, 9, 10, 0, 0))
         groupListMock.mockResolvedValue(groups)
         eventListMock.mockResolvedValue(entries)
@@ -83,11 +84,27 @@ describe('PlannerView', () => {
         const wrapper = mountView()
         await flushPromises()
 
-        expect(eventListMock).toHaveBeenCalledWith(null, '2026-12-07', '2026-12-11')
-        expect(dayNoteListMock).toHaveBeenCalledWith(null, '2026-12-07', '2026-12-11')
+        expect(eventListMock).toHaveBeenCalledWith(null, '2026-12-07', '2026-12-13')
+        expect(dayNoteListMock).toHaveBeenCalledWith(null, '2026-12-07', '2026-12-13')
         expect(wrapper.find('.planner__day-notes--filled').attributes('data-date')).toBe('2026-12-07')
         expect(wrapper.text()).toContain('Temat')
         expect(wrapper.text()).toContain('Kredki')
+    })
+
+    it('renders seven day columns from Monday through Sunday', async () => {
+        const wrapper = mountView()
+        await flushPromises()
+
+        expect(wrapper.findAll('.planner__day')).toHaveLength(7)
+        expect(wrapper.findAll('.planner__day-notes').map((button) => button.attributes('data-date'))).toEqual([
+            '2026-12-07',
+            '2026-12-08',
+            '2026-12-09',
+            '2026-12-10',
+            '2026-12-11',
+            '2026-12-12',
+            '2026-12-13',
+        ])
     })
 
     it('opens the edit dialog with the block when a card is clicked', async () => {
