@@ -7,11 +7,16 @@ import {
   eventDelete,
   eventList,
   eventUpdate,
+  dayNoteList,
+  dayNoteSet,
+  type DayNote,
+  type DayNoteInput,
   type Event,
   type EventInput,
   type EventKind,
 } from '../api/planner'
 import {locale, t, type MessageKey} from '../i18n'
+import DayNotesDialog from '../components/planner/DayNotesDialog.vue'
 import EventFormDialog from '../components/planner/EventFormDialog.vue'
 import {addDays, startOfWeek, toIsoDate} from '../components/planner/dates'
 import UiEmptyState from '../components/ui/UiEmptyState.vue'
@@ -27,6 +32,7 @@ const weekStart = ref(startOfWeek(new Date()))
 const today = toIsoDate(new Date())
 
 const events = shallowRef<Event[]>([])
+const dayNotes = shallowRef<DayNote[]>([])
 
 const loading = ref(false)
 const loadError = ref<string | null>(null)
@@ -66,6 +72,20 @@ const eventsByDay = computed(() => {
 
 function entriesFor(date: string): Event[] {
   return eventsByDay.value.get(date) ?? []
+}
+
+const dayNotesByDay = computed(() => {
+  const byDay = new Map<string, DayNote[]>()
+  for (const note of dayNotes.value) {
+    const list = byDay.get(note.date) ?? []
+    list.push(note)
+    byDay.set(note.date, list)
+  }
+  return byDay
+})
+
+function hasDayNotes(date: string): boolean {
+  return (dayNotesByDay.value.get(date)?.length ?? 0) > 0
 }
 
 // Groups feed the block dialog (select + own-group default), not a
@@ -117,10 +137,14 @@ async function loadWeek(): Promise<void> {
     const from = toIsoDate(weekStart.value)
     const to = toIsoDate(addDays(weekStart.value, DAYS_IN_WEEK - 1))
     // Null group id is the core's "every group" contract.
-    const eventRows = await eventList(null, from, to)
+    const [eventRows, dayNoteRows] = await Promise.all([
+      eventList(null, from, to),
+      dayNoteList(null, from, to),
+    ])
     // A newer request may have started while this one was in flight.
     if (token !== loadToken) return
     events.value = eventRows
+    dayNotes.value = dayNoteRows
   } catch (error) {
     if (token !== loadToken) return
     loadError.value = describeIpcError(error, t('planner.loadError'))
@@ -191,6 +215,43 @@ async function handleDeleteEntry(event: Event): Promise<void> {
     formError.value = describeIpcError(error, t('planner.deleteError'))
   } finally {
     entryBusy.value = false
+  }
+}
+
+// Day notes use a separate dialog and remain per group. The two scopes
+// are independent IPC upserts; retrying them is safe and idempotent.
+const dayNotesOpen = ref(false)
+const dayNotesDate = ref('')
+const dayNotesError = ref('')
+const dayNotesBusy = ref(false)
+
+function openDayNotes(date: string): void {
+  dayNotesDate.value = date
+  dayNotesError.value = ''
+  dayNotesOpen.value = true
+}
+
+function closeDayNotes(): void {
+  if (dayNotesBusy.value) return
+  dayNotesOpen.value = false
+  dayNotesError.value = ''
+}
+
+async function handleSaveDayNotes(inputs: DayNoteInput[]): Promise<void> {
+  if (dayNotesBusy.value) return
+  dayNotesBusy.value = true
+  dayNotesError.value = ''
+  try {
+    for (const input of inputs) await dayNoteSet(input)
+    await loadWeek()
+    dayNotesOpen.value = false
+  } catch (error) {
+    dayNotesError.value = describeIpcError(error, t('planner.dayNotesSaveError'))
+    // If only the first scope succeeded, reload the actual state while
+    // keeping the dialog and its drafts open for an informed retry.
+    await loadWeek()
+  } finally {
+    dayNotesBusy.value = false
   }
 }
 
@@ -281,14 +342,32 @@ watch(weekStart, () => void loadWeek())
             <span class="planner__day-date">{{ formatDayMonth(day) }}</span>
             <span class="planner__day-weekday">{{ formatWeekday(day) }}</span>
           </h2>
-          <button
-              type="button"
-              class="planner__day-add"
-              :aria-label="t('planner.add')"
-              @click="openCreate(toIsoDate(day))"
-          >
-            <UiIcon name="plus"/>
-          </button>
+          <div class="planner__day-actions">
+            <button
+                type="button"
+                class="planner__day-notes"
+                :class="{ 'planner__day-notes--filled': hasDayNotes(toIsoDate(day)) }"
+                :data-date="toIsoDate(day)"
+                :aria-label="t('planner.dayNotesFor', {date: toIsoDate(day)})"
+                :title="t('planner.dayNotes')"
+                @click="openDayNotes(toIsoDate(day))"
+            >
+              <UiIcon name="notes"/>
+              <span
+                  v-if="hasDayNotes(toIsoDate(day))"
+                  class="planner__day-notes-indicator"
+                  aria-hidden="true"
+              />
+            </button>
+            <button
+                type="button"
+                class="planner__day-add"
+                :aria-label="t('planner.add')"
+                @click="openCreate(toIsoDate(day))"
+            >
+              <UiIcon name="plus"/>
+            </button>
+          </div>
         </div>
 
         <ul
@@ -311,6 +390,18 @@ watch(weekStart, () => void loadWeek())
         </ul>
       </li>
     </ol>
+
+    <DayNotesDialog
+        :open="dayNotesOpen"
+        :date="dayNotesDate"
+        :initial-group-id="ownGroupId"
+        :groups="groups"
+        :notes="dayNotes"
+        :busy="dayNotesBusy"
+        :error="dayNotesError"
+        @save="handleSaveDayNotes"
+        @cancel="closeDayNotes"
+    />
 
     <EventFormDialog
         :open="formOpen"
@@ -425,12 +516,21 @@ watch(weekStart, () => void loadWeek())
 
 .planner__day-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2);
 }
 
-.planner__day-add {
+.planner__day-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+
+.planner__day-add,
+.planner__day-notes {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -444,13 +544,34 @@ watch(weekStart, () => void loadWeek())
   cursor: pointer;
 }
 
-.planner__day-add:hover {
+.planner__day-add:hover,
+.planner__day-notes:hover {
   background: var(--color-surface-muted);
 }
 
-.planner__day-add:focus-visible {
+.planner__day-add:focus-visible,
+.planner__day-notes:focus-visible {
   box-shadow: var(--focus-ring);
   outline: none;
+}
+
+.planner__day-notes {
+  position: relative;
+}
+
+.planner__day-notes--filled {
+  background: var(--color-primary-surface);
+  color: var(--color-on-primary-surface);
+}
+
+.planner__day-notes-indicator {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
 }
 
 .planner__day-title {
