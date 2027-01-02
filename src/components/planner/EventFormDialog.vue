@@ -6,6 +6,8 @@ import {t, type MessageKey} from '../../i18n'
 import UiButton from '../ui/UiButton.vue'
 import UiCheckbox from '../ui/UiCheckbox.vue'
 import UiConfirmDialog from '../ui/UiConfirmDialog.vue'
+import UiTimeField from '../ui/UiTimeField.vue'
+import {parseTimeInput} from '../ui/time'
 
 const props = withDefaults(
     defineProps<{
@@ -33,12 +35,11 @@ const emit = defineEmits<{
   delete: [event: Event]
 }>()
 
-const KIND_OPTIONS: readonly EventKind[] = ['lesson', 'meal', 'nap', 'walk', 'break', 'other']
+const KIND_OPTIONS: readonly EventKind[] = ['lesson', 'meal', 'nap', 'break', 'other']
 const KIND_LABEL_KEYS: Record<EventKind, MessageKey> = {
   lesson: 'planner.kind.lesson',
   meal: 'planner.kind.meal',
   nap: 'planner.kind.nap',
-  walk: 'planner.kind.walk',
   break: 'planner.kind.break',
   other: 'planner.kind.other',
 }
@@ -54,6 +55,9 @@ function draftGroupId(): GroupSelection {
 }
 
 const dialog = ref<HTMLDialogElement | null>(null)
+const dateInput = ref<HTMLInputElement | null>(null)
+const timeStartField = ref<InstanceType<typeof UiTimeField> | null>(null)
+const timeEndField = ref<InstanceType<typeof UiTimeField> | null>(null)
 const confirmDelete = ref(false)
 
 // Drafts start from the props so a dialog mounted already open
@@ -67,6 +71,16 @@ const title = ref(props.event?.title ?? '')
 const note = ref(props.event?.note ?? '')
 const isEnglish = ref(props.event?.is_english ?? false)
 const dateError = ref('')
+const timeStartError = ref('')
+const timeEndError = ref('')
+const timeRangeError = ref('')
+
+function clearErrors(): void {
+  dateError.value = ''
+  timeStartError.value = ''
+  timeEndError.value = ''
+  timeRangeError.value = ''
+}
 
 function resetFields(): void {
   kind.value = props.event?.kind ?? 'lesson'
@@ -77,7 +91,7 @@ function resetFields(): void {
   title.value = props.event?.title ?? ''
   note.value = props.event?.note ?? ''
   isEnglish.value = props.event?.is_english ?? false
-  dateError.value = ''
+  clearErrors()
   confirmDelete.value = false
 }
 
@@ -101,15 +115,47 @@ onMounted(() => {
   if (props.open) syncDialog(true)
 })
 
+function focusFirstInvalid(): void {
+  if (dateError.value) {
+    dateInput.value?.focus()
+  } else if (timeStartError.value || timeRangeError.value) {
+    timeStartField.value?.focus()
+  } else if (timeEndError.value) {
+    timeEndField.value?.focus()
+  }
+}
+
 function submit(): void {
-  dateError.value = ''
+  clearErrors()
   const selection = groupId.value
   if (selection === '') return
   const group = selection === ALL_GROUPS ? null : selection
-  if (date.value === '') {
-    dateError.value = t('planner.formDateRequired')
+  const start = parseTimeInput(timeStart.value)
+  const end = parseTimeInput(timeEnd.value)
+
+  if (date.value === '') dateError.value = t('planner.formDateRequired')
+  if (!start) {
+    timeStartError.value = timeStart.value.trim() === ''
+        ? t('planner.formTimeRequired')
+        : t('errors.invalidTime')
+  }
+  if (!end) {
+    timeEndError.value = timeEnd.value.trim() === ''
+        ? t('planner.formTimeRequired')
+        : t('errors.invalidTime')
+  }
+  if (start && end && end.minutes <= start.minutes) {
+    timeRangeError.value = t('errors.invalidTimeRange')
+  }
+
+  if (dateError.value || timeStartError.value || timeEndError.value || timeRangeError.value) {
+    focusFirstInvalid()
     return
   }
+  if (!start || !end) return
+
+  timeStart.value = start.canonical
+  timeEnd.value = end.canonical
   const trimmedTitle = title.value.trim()
   const trimmedNote = note.value.trim()
   emit('save', {
@@ -117,9 +163,8 @@ function submit(): void {
     kind: kind.value,
     title: trimmedTitle === '' ? null : trimmedTitle,
     date_start: date.value,
-    // Hours are optional: a pair or nothing (the core enforces it).
-    time_start: timeStart.value === '' ? null : timeStart.value,
-    time_end: timeEnd.value === '' ? null : timeEnd.value,
+    time_start: start.canonical,
+    time_end: end.canonical,
     is_english: isEnglish.value,
     note: trimmedNote === '' ? null : trimmedNote,
   })
@@ -136,7 +181,13 @@ function confirmDeleteEntry(): void {
 </script>
 
 <template>
-  <dialog ref="dialog" class="dialog" aria-labelledby="entry-form-title" @cancel.prevent="emit('cancel')">
+  <dialog
+      id="entry-form-dialog"
+      ref="dialog"
+      class="dialog"
+      aria-labelledby="entry-form-title"
+      @cancel.prevent="emit('cancel')"
+  >
     <form class="form" novalidate @submit.prevent="submit">
       <h2 id="entry-form-title" class="form__title">
         {{ event ? t('planner.formEdit') : t('planner.formNew') }}
@@ -163,9 +214,11 @@ function confirmDeleteEntry(): void {
         <label class="form__label" for="entry-date">{{ t('planner.formDate') }}</label>
         <input
             id="entry-date"
+            ref="dateInput"
             v-model="date"
             class="form__input"
             type="date"
+            required
             :class="{ 'form__input--invalid': dateError }"
             :aria-invalid="dateError ? 'true' : undefined"
             :aria-describedby="dateError ? 'entry-date-error' : undefined"
@@ -174,30 +227,38 @@ function confirmDeleteEntry(): void {
       </div>
 
       <div class="form__time-row">
-        <div class="form__field">
-          <label class="form__label" for="entry-time-start">{{ t('planner.formFrom') }}</label>
-          <input id="entry-time-start" v-model="timeStart" class="form__input" type="time"/>
-        </div>
-        <div class="form__field">
-          <label class="form__label" for="entry-time-end">{{ t('planner.formTo') }}</label>
-          <input id="entry-time-end" v-model="timeEnd" class="form__input" type="time"/>
-        </div>
+        <UiTimeField
+            id="entry-time-start"
+            ref="timeStartField"
+            v-model="timeStart"
+            :label="t('planner.formFrom')"
+            :error="timeStartError"
+            :invalid="Boolean(timeRangeError)"
+            :described-by="timeRangeError ? 'entry-time-range-error' : ''"
+            required
+        />
+        <UiTimeField
+            id="entry-time-end"
+            ref="timeEndField"
+            v-model="timeEnd"
+            :label="t('planner.formTo')"
+            :error="timeEndError"
+            :invalid="Boolean(timeRangeError)"
+            :described-by="timeRangeError ? 'entry-time-range-error' : ''"
+            required
+        />
       </div>
+      <p v-if="timeRangeError" id="entry-time-range-error" class="form__error" role="alert">
+        {{ timeRangeError }}
+      </p>
 
       <div class="form__field">
         <label class="form__label" for="entry-title">{{ t('planner.formTitle') }}</label>
-        <input
-            id="entry-title"
-            v-model="title"
-            class="form__input"
-            type="text"
-            :placeholder="t('planner.formTitlePlaceholder')"
-            autocomplete="off"
-        />
+        <input id="entry-title" v-model="title" class="form__input" type="text" autocomplete="off"/>
       </div>
 
       <div class="form__field">
-        <label class="form__label" for="entry-note">{{ t('common.note') }}</label>
+        <label class="form__label" for="entry-note">{{ t('planner.formNoteOptional') }}</label>
         <textarea id="entry-note" v-model="note" class="form__input form__input--area" rows="3"/>
       </div>
 
@@ -213,7 +274,7 @@ function confirmDeleteEntry(): void {
         <UiButton variant="secondary" :disabled="busy" @click="emit('cancel')">
           {{ t('common.cancel') }}
         </UiButton>
-        <UiButton :disabled="busy" @click="submit">{{ t('common.save') }}</UiButton>
+        <UiButton id="entry-save" :disabled="busy" @click="submit">{{ t('common.save') }}</UiButton>
       </div>
     </form>
 
@@ -230,8 +291,10 @@ function confirmDeleteEntry(): void {
 
 <style scoped>
 .dialog {
-  min-inline-size: 28rem;
+  inline-size: calc(100vw - var(--space-4) - var(--space-4));
   max-inline-size: 40rem;
+  max-block-size: calc(100dvh - var(--space-4) - var(--space-4));
+  overflow-y: auto;
   padding: var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -250,8 +313,10 @@ function confirmDeleteEntry(): void {
 }
 
 .form__title {
+  margin: 0;
   font-size: var(--font-size-body);
   font-weight: 600;
+  line-height: var(--line-height-body);
 }
 
 .form__field {
@@ -262,7 +327,8 @@ function confirmDeleteEntry(): void {
 
 .form__time-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: var(--space-2);
 }
 
@@ -273,6 +339,7 @@ function confirmDeleteEntry(): void {
 
 .form__input {
   inline-size: 100%;
+  min-inline-size: 0;
   block-size: var(--input-height);
   padding-inline: var(--space-2);
   border: 1px solid var(--color-border-strong);
@@ -292,18 +359,28 @@ function confirmDeleteEntry(): void {
 }
 
 .form__error {
+  margin: 0;
   color: var(--color-danger);
   font-size: var(--font-size-body-small);
+  line-height: var(--line-height-body);
 }
 
 .dialog__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
+  margin-block-start: var(--space-2);
 }
 
 .dialog__spacer {
   flex: 1;
+}
+
+@container (max-width: 30rem) {
+  .form__time-row {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

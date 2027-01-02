@@ -11,7 +11,6 @@ export type IpcErrorCode =
     | 'invalid_group_id'
     | 'invalid_date'
     | 'invalid_time'
-    | 'incomplete_time'
     | 'invalid_time_range'
     | 'invalid_kind'
     | 'invalid_scope'

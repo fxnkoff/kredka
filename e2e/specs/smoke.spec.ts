@@ -21,8 +21,8 @@ interface Event {
     kind: string;
     title: string | null;
     date_start: string;
-    time_start: string | null;
-    time_end: string | null;
+    time_start: string;
+    time_end: string;
     is_english: boolean;
     note: string | null;
 }
@@ -38,6 +38,13 @@ interface DayNote {
 }
 
 describe('smoke', () => {
+    // Remount the view so onMounted reloads groups created by each UI scenario.
+    const openPlanner = async () => {
+        const railButtons = await browser.$$('.rail__button');
+        await railButtons[0].click();
+        await railButtons[1].click();
+    };
+
     it('opens the window and mounts the Vue app', async () => {
         const app = await browser.$('#app');
         await app.waitForExist({ timeout: 10_000 });
@@ -47,7 +54,7 @@ describe('smoke', () => {
         const info = (await browser.tauri.execute(({ core }) =>
             core.invoke('db_version'),
         )) as DbVersionInfo;
-        expect(Number(info.schema_version)).toBeGreaterThanOrEqual(1);
+        expect(Number(info.schema_version)).toBe(4);
         expect(typeof info.sqlite_version).toBe('string');
     });
 
@@ -134,6 +141,55 @@ describe('smoke', () => {
         expect(round.notes[0].content).toBe('Zima w przedszkolu');
     });
 
+    it('requires times and normalizes short input through the planner UI', async () => {
+        const created = (await browser.tauri.execute(({ core }) =>
+            core.invoke('group_create', {
+                input: { name: 'E2E Time Field UI', is_english: true, is_own: false },
+            }),
+        )) as Group;
+
+        await openPlanner();
+        const addButton = await browser.$('.planner__day:first-child .planner__day-add');
+        await addButton.waitForExist({ timeout: 10_000 });
+        await addButton.click();
+
+        const dialog = await browser.$('#entry-form-dialog');
+        await dialog.waitForDisplayed({ timeout: 5_000 });
+        const groupSelect = await browser.$('#entry-group');
+        await groupSelect.selectByAttribute('value', String(created.id));
+
+        await (await browser.$('#entry-save')).click();
+        const startError = await browser.$('#entry-time-start-error');
+        await startError.waitForDisplayed({ timeout: 5_000 });
+        expect(await (await browser.$('#entry-time-start')).getAttribute('aria-invalid')).toBe('true');
+        expect(await (await browser.$('#entry-time-end')).getAttribute('aria-invalid')).toBe('true');
+
+        await (await browser.$('#entry-time-start')).setValue('9:05');
+        await (await browser.$('#entry-time-end')).setValue('10:15');
+        await (await browser.$('#entry-title')).setValue('E2E normalized time');
+        await (await browser.$('#entry-save')).click();
+        await browser.waitUntil(
+            async () => !(await browser.$('#entry-form-dialog').isDisplayed()),
+            { timeout: 10_000, timeoutMsg: 'Event dialog did not close after a valid save' },
+        );
+
+        const events = (await browser.tauri.execute(({ core }) =>
+            core.invoke('group_list').then((groups) => {
+                const group = (groups as Group[]).find((item) => item.name === 'E2E Time Field UI');
+                if (!group) throw new Error('E2E time field group not found');
+                return core.invoke('event_list', {
+                    group_id: group.id,
+                    from: '2000-01-01',
+                    to: '2999-12-31',
+                });
+            }),
+        )) as Event[];
+        const event = events.find((item) => item.title === 'E2E normalized time');
+        expect(event).toBeDefined();
+        expect(event?.time_start).toBe('09:05');
+        expect(event?.time_end).toBe('10:15');
+    });
+
     it('saves, reopens and clears Sunday day notes through the planner UI', async () => {
         const created = (await browser.tauri.execute(({ core }) =>
             core.invoke('group_create', {
@@ -141,8 +197,7 @@ describe('smoke', () => {
             }),
         )) as Group;
 
-        const railButtons = await browser.$$('.rail__button');
-        await railButtons[1].click();
+        await openPlanner();
         const sundayNotesButton = await browser.$('.planner__day:last-child .planner__day-notes');
         await sundayNotesButton.waitForExist({ timeout: 10_000 });
         expect(await browser.$$('.planner__day-notes')).toHaveLength(7);

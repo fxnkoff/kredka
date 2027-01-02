@@ -45,16 +45,19 @@ describe('planner payload validation', () => {
         expect(() => parseEvent(broken)).toThrow('unexpected payload')
     })
 
-    it('parses an event with a null title and no times', () => {
-        const untimed = {...validEvent, title: null, time_start: null, time_end: null}
-        const parsed = parseEvent(untimed)
-        expect(parsed.title).toBeNull()
-        expect(parsed.time_start).toBeNull()
-        expect(parsed.time_end).toBeNull()
+    it('parses an event with a null title', () => {
+        expect(parseEvent({...validEvent, title: null}).title).toBeNull()
     })
 
-    it('rejects an event with an unknown kind', () => {
+    it('rejects an event with null times', () => {
+        expect(() => parseEvent({...validEvent, time_start: null, time_end: null})).toThrow(
+            'unexpected payload',
+        )
+    })
+
+    it('rejects an event with an unknown or removed kind', () => {
         expect(() => parseEvent({...validEvent, kind: 'trip'})).toThrow('unexpected payload')
+        expect(() => parseEvent({...validEvent, kind: 'walk'})).toThrow('unexpected payload')
     })
 
     it('rejects an event with a non-boolean english flag', () => {

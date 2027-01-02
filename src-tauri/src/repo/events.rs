@@ -38,8 +38,7 @@ fn ensure_event_group_exists(conn: &Connection, group_id: Option<i64>) -> Result
 
 /// Lists events within a date range (inclusive), ordered by date then start
 /// time. `Some(group)` includes that group's events and shared events; `None`
-/// lists every group and shared events. Entries without times sort first,
-/// matching the "background entries on top" layout.
+/// lists every group and shared events.
 pub fn list(conn: &Connection, group_id: Option<i64>, from: &str, to: &str) -> Result<Vec<Event>> {
     ensure_date_range(from, to)?;
     let mut stmt = conn.prepare_cached(&format!(
@@ -148,8 +147,8 @@ mod tests {
             kind: EventKind::Lesson,
             title: Some("Temat".to_string()),
             date_start: date.to_string(),
-            time_start: Some("09:00".to_string()),
-            time_end: Some("10:15".to_string()),
+            time_start: "09:00".to_string(),
+            time_end: "10:15".to_string(),
             is_english: false,
             note: None,
         }
@@ -173,8 +172,8 @@ mod tests {
         assert_eq!(created.kind, EventKind::Lesson);
         assert_eq!(created.title.as_deref(), Some("Temat"));
         assert_eq!(created.date_start, "2026-12-07");
-        assert_eq!(created.time_start.as_deref(), Some("09:00"));
-        assert_eq!(created.time_end.as_deref(), Some("10:15"));
+        assert_eq!(created.time_start, "09:00");
+        assert_eq!(created.time_end, "10:15");
         assert_eq!(get(&conn, created.id).unwrap(), created);
     }
 
@@ -225,14 +224,15 @@ mod tests {
         let created = create(&conn, &event(group.id, "2026-12-07")).unwrap();
 
         let mut changed = event(group.id, "2026-12-08");
-        changed.kind = EventKind::Walk;
-        changed.time_start = None;
-        changed.time_end = None;
+        changed.kind = EventKind::Break;
+        changed.time_start = "11:00".to_string();
+        changed.time_end = "11:30".to_string();
         let updated = update(&conn, created.id, &changed).unwrap();
 
-        assert_eq!(updated.kind, EventKind::Walk);
+        assert_eq!(updated.kind, EventKind::Break);
         assert_eq!(updated.date_start, "2026-12-08");
-        assert_eq!(updated.time_start, None);
+        assert_eq!(updated.time_start, "11:00");
+        assert_eq!(updated.time_end, "11:30");
 
         assert!(matches!(
             update(&conn, created.id + 100, &changed),
