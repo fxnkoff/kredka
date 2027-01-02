@@ -11,7 +11,6 @@ pub enum EventKind {
     Lesson,
     Meal,
     Nap,
-    Walk,
     Break,
     Other,
 }
@@ -23,7 +22,6 @@ impl EventKind {
             EventKind::Lesson => "lesson",
             EventKind::Meal => "meal",
             EventKind::Nap => "nap",
-            EventKind::Walk => "walk",
             EventKind::Break => "break",
             EventKind::Other => "other",
         }
@@ -35,7 +33,6 @@ impl EventKind {
             "lesson" => Ok(EventKind::Lesson),
             "meal" => Ok(EventKind::Meal),
             "nap" => Ok(EventKind::Nap),
-            "walk" => Ok(EventKind::Walk),
             "break" => Ok(EventKind::Break),
             "other" => Ok(EventKind::Other),
             other => Err(Error::InvalidKind(other.to_string())),
@@ -55,9 +52,9 @@ pub struct Event {
     pub title: Option<String>,
     /// ISO date the entry starts on.
     pub date_start: String,
-    /// 24-hour HH:MM; None when the entry has no specific time.
-    pub time_start: Option<String>,
-    pub time_end: Option<String>,
+    /// Required 24-hour HH:MM in canonical form.
+    pub time_start: String,
+    pub time_end: String,
     pub is_english: bool,
     pub note: Option<String>,
     /// ISO 8601 UTC, set by the core.
@@ -76,8 +73,8 @@ pub struct EventInput {
     pub kind: EventKind,
     pub title: Option<String>,
     pub date_start: String,
-    pub time_start: Option<String>,
-    pub time_end: Option<String>,
+    pub time_start: String,
+    pub time_end: String,
     pub is_english: bool,
     pub note: Option<String>,
 }
@@ -93,22 +90,16 @@ where
 
 impl EventInput {
     /// Validates what the database cannot express: ISO dates and a
-    /// coherent HH:MM pair. Time ranges cannot cross midnight.
+    /// required, coherent canonical HH:MM pair. Ranges cannot cross midnight.
     pub fn validate(&self) -> Result<()> {
         time_util::parse_date(&self.date_start)
             .ok_or_else(|| Error::InvalidDate(self.date_start.clone()))?;
-        match (&self.time_start, &self.time_end) {
-            (Some(start), Some(end)) => {
-                let start_min = time_util::parse_time(start)
-                    .ok_or_else(|| Error::InvalidTime(start.clone()))?;
-                let end_min =
-                    time_util::parse_time(end).ok_or_else(|| Error::InvalidTime(end.clone()))?;
-                if end_min <= start_min {
-                    return Err(Error::InvalidTimeRange);
-                }
-            }
-            (None, None) => {}
-            (Some(_), None) | (None, Some(_)) => return Err(Error::IncompleteTime),
+        let start_min = time_util::parse_time(&self.time_start)
+            .ok_or_else(|| Error::InvalidTime(self.time_start.clone()))?;
+        let end_min = time_util::parse_time(&self.time_end)
+            .ok_or_else(|| Error::InvalidTime(self.time_end.clone()))?;
+        if end_min <= start_min {
+            return Err(Error::InvalidTimeRange);
         }
         Ok(())
     }
@@ -141,8 +132,8 @@ mod tests {
             kind: EventKind::Lesson,
             title: None,
             date_start: date_start.to_string(),
-            time_start: None,
-            time_end: None,
+            time_start: "09:00".to_string(),
+            time_end: "10:15".to_string(),
             is_english: false,
             note: None,
         }
@@ -154,7 +145,6 @@ mod tests {
             EventKind::Lesson,
             EventKind::Meal,
             EventKind::Nap,
-            EventKind::Walk,
             EventKind::Break,
             EventKind::Other,
         ] {
@@ -163,6 +153,10 @@ mod tests {
         assert!(matches!(
             EventKind::parse("trip"),
             Err(Error::InvalidKind(value)) if value == "trip"
+        ));
+        assert!(matches!(
+            EventKind::parse("walk"),
+            Err(Error::InvalidKind(value)) if value == "walk"
         ));
     }
 
@@ -198,14 +192,7 @@ mod tests {
 
     #[test]
     fn validation_accepts_wellformed_input() {
-        // No times at all is fine (e.g. a placeholder entry).
         assert!(input("2026-12-07").validate().is_ok());
-
-        // A same-day time range is fine.
-        let mut with_times = input("2026-12-07");
-        with_times.time_start = Some("09:00".to_string());
-        with_times.time_end = Some("10:15".to_string());
-        assert!(with_times.validate().is_ok());
     }
 
     #[test]
@@ -220,23 +207,37 @@ mod tests {
         ));
 
         let mut bad_time = input("2026-12-07");
-        bad_time.time_start = Some("9:00".to_string());
-        bad_time.time_end = Some("10:00".to_string());
+        bad_time.time_start = "9:00".to_string();
+        bad_time.time_end = "10:00".to_string();
         assert!(matches!(bad_time.validate(), Err(Error::InvalidTime(_))));
 
-        let mut incomplete = input("2026-12-07");
-        incomplete.time_start = Some("09:00".to_string());
-        assert!(matches!(incomplete.validate(), Err(Error::IncompleteTime)));
+        let mut empty = input("2026-12-07");
+        empty.time_start = String::new();
+        assert!(matches!(empty.validate(), Err(Error::InvalidTime(_))));
 
         let mut reversed = input("2026-12-07");
-        reversed.time_start = Some("10:00".to_string());
-        reversed.time_end = Some("09:00".to_string());
+        reversed.time_start = "10:00".to_string();
+        reversed.time_end = "09:00".to_string();
         assert!(matches!(reversed.validate(), Err(Error::InvalidTimeRange)));
 
         let mut midnight = input("2026-12-07");
-        midnight.time_start = Some("23:00".to_string());
-        midnight.time_end = Some("00:30".to_string());
+        midnight.time_start = "23:00".to_string();
+        midnight.time_end = "00:30".to_string();
         assert!(matches!(midnight.validate(), Err(Error::InvalidTimeRange)));
+    }
+
+    #[test]
+    fn time_fields_are_required_by_serde() {
+        let value = serde_json::to_value(input("2026-12-07")).unwrap();
+        for field in ["time_start", "time_end"] {
+            let mut missing = value.clone();
+            missing.as_object_mut().unwrap().remove(field);
+            assert!(serde_json::from_value::<EventInput>(missing).is_err());
+
+            let mut null = value.clone();
+            null[field] = serde_json::json!(null);
+            assert!(serde_json::from_value::<EventInput>(null).is_err());
+        }
     }
 
     #[test]

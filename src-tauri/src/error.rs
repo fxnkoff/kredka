@@ -19,8 +19,6 @@ pub enum Error {
     InvalidDate(String),
     /// A value is not a well-formed 24-hour time (HH:MM).
     InvalidTime(String),
-    /// Only one of time_start/time_end was provided.
-    IncompleteTime,
     /// time_end is not later than time_start; ranges cannot cross midnight.
     InvalidTimeRange,
     /// A stored event kind does not match the known set (corrupt data).
@@ -50,7 +48,6 @@ impl fmt::Display for Error {
             Error::InvalidGroupId(id) => write!(f, "group {id} does not exist"),
             Error::InvalidDate(value) => write!(f, "invalid date: {value}"),
             Error::InvalidTime(value) => write!(f, "invalid time: {value}"),
-            Error::IncompleteTime => write!(f, "time_start and time_end must be given together"),
             Error::InvalidTimeRange => write!(f, "time_end must be later than time_start"),
             Error::InvalidKind(value) => write!(f, "invalid event kind: {value}"),
             Error::InvalidScope(value) => write!(f, "invalid day note scope: {value}"),
@@ -94,7 +91,6 @@ impl Serialize for Error {
             Error::InvalidGroupId(_) => "invalid_group_id",
             Error::InvalidDate(_) => "invalid_date",
             Error::InvalidTime(_) => "invalid_time",
-            Error::IncompleteTime => "incomplete_time",
             Error::InvalidTimeRange => "invalid_time_range",
             Error::InvalidKind(_) => "invalid_kind",
             Error::InvalidScope(_) => "invalid_scope",

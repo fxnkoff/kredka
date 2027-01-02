@@ -3,7 +3,7 @@
 
 import {asRecord, call, parseEmpty} from './ipc'
 
-export type EventKind = 'lesson' | 'meal' | 'nap' | 'walk' | 'break' | 'other'
+export type EventKind = 'lesson' | 'meal' | 'nap' | 'break' | 'other'
 export type DayNoteScope = 'theme' | 'english'
 
 export interface Event {
@@ -12,8 +12,8 @@ export interface Event {
     kind: EventKind
     title: string | null
     date_start: string
-    time_start: string | null
-    time_end: string | null
+    time_start: string
+    time_end: string
     is_english: boolean
     note: string | null
     created_at: string
@@ -25,8 +25,8 @@ export interface EventInput {
     kind: EventKind
     title: string | null
     date_start: string
-    time_start: string | null
-    time_end: string | null
+    time_start: string
+    time_end: string
     is_english: boolean
     note: string | null
 }
@@ -48,7 +48,7 @@ export interface DayNoteInput {
     content: string | null
 }
 
-const EVENT_KINDS: readonly EventKind[] = ['lesson', 'meal', 'nap', 'walk', 'break', 'other']
+const EVENT_KINDS: readonly EventKind[] = ['lesson', 'meal', 'nap', 'break', 'other']
 const DAY_NOTE_SCOPES: readonly DayNoteScope[] = ['theme', 'english']
 
 function parseEventKind(raw: unknown): EventKind {
@@ -72,8 +72,8 @@ export function parseEvent(raw: unknown): Event {
         (e.group_id !== null && typeof e.group_id !== 'number') ||
         typeof e.date_start !== 'string' ||
         (e.title !== null && typeof e.title !== 'string') ||
-        (e.time_start !== null && typeof e.time_start !== 'string') ||
-        (e.time_end !== null && typeof e.time_end !== 'string') ||
+        typeof e.time_start !== 'string' ||
+        typeof e.time_end !== 'string' ||
         typeof e.is_english !== 'boolean' ||
         (e.note !== null && typeof e.note !== 'string') ||
         typeof e.created_at !== 'string' ||

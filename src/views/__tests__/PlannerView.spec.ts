@@ -47,8 +47,8 @@ const sharedEntry = {
     ...entries[0],
     id: 8,
     group_id: null,
-    kind: 'walk',
-    title: 'Wspólny spacer',
+    kind: 'break',
+    title: 'Wspólna przerwa',
 }
 
 const dayNotes: DayNote[] = [
@@ -105,7 +105,7 @@ describe('PlannerView', () => {
         await flushPromises()
 
         expect(wrapper.find('.planner__entry-group').text()).toBe('All groups')
-        expect(wrapper.text()).toContain('Wspólny spacer')
+        expect(wrapper.text()).toContain('Wspólna przerwa')
     })
 
     it('renders seven day columns from Monday through Sunday', async () => {

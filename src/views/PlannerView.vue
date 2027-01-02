@@ -104,7 +104,6 @@ const KIND_LABEL_KEYS: Record<EventKind, MessageKey> = {
   lesson: 'planner.kind.lesson',
   meal: 'planner.kind.meal',
   nap: 'planner.kind.nap',
-  walk: 'planner.kind.walk',
   break: 'planner.kind.break',
   other: 'planner.kind.other',
 }
@@ -381,8 +380,8 @@ watch(weekStart, () => void loadWeek())
             <button type="button" class="planner__entry" @click="openEdit(event)">
               <span class="planner__entry-group">{{ groupName(event.group_id) }}</span>
               <span class="planner__entry-title">{{ entryTitle(event) }}</span>
-              <span v-if="event.time_start !== null" class="planner__entry-time">
-                {{ event.time_start }}–{{ event.time_end }}
+              <span class="planner__entry-time">
+                {{ event.time_start }}-{{ event.time_end }}
               </span>
               <span v-if="event.is_english" class="planner__entry-badge">{{ t('planner.englishBadge') }}</span>
               <span v-if="event.note !== null" class="planner__entry-note">{{ event.note }}</span>

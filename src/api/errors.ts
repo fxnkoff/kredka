@@ -19,8 +19,6 @@ export function describeIpcError(error: unknown, fallback: string): string {
                 return t('errors.invalidDate')
             case 'invalid_time':
                 return t('errors.invalidTime')
-            case 'incomplete_time':
-                return t('errors.incompleteTime')
             case 'invalid_time_range':
                 return t('errors.invalidTimeRange')
             case 'invalid_kind':
